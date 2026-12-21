@@ -51,11 +51,12 @@
     .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; margin: 1.25rem 0; padding: 0; list-style: none; counter-reset: step; }
     .steps li { background: var(--accent-soft); border-radius: var(--radius); padding: .85rem 1rem; counter-increment: step; }
     .steps li::before { content: "Step " counter(step); display: block; font-size: .8rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
-    .demo-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem; }
-    .demo-list a { display: block; height: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem 1rem; text-decoration: none; color: var(--ink); }
-    .demo-list a:hover { border-color: var(--accent); }
-    .demo-list .demo-name { font-weight: 700; color: var(--accent); display: block; }
-    .demo-list .demo-about { font-size: .9rem; color: var(--muted); display: block; margin-top: .2rem; }
+    .patient-chooser { margin-top: 0; }
+    .chooser-row { display: flex; flex-wrap: wrap; gap: .75rem 1rem; }
+    .chooser-row .field { flex: 1 1 14rem; }
+    .chooser-row .chooser-select { flex: 2 1 22rem; }
+    .chooser-row select, .chooser-row input { width: 100%; }
+    .patient-about { color: var(--muted); min-height: 1.5em; }
     .deceased-notice { border-width: 2px; }
     .deceased-notice p { margin: .25rem 0 0; }
     .patient { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
@@ -168,20 +169,34 @@
   <main id="main">
     <!-- Signed-out view: keep the sign-in and health-check links -->
     <section id="signed-out" class="hero" aria-labelledby="welcome-title">
-      <h1 id="welcome-title">Carry your health summary to any doctor</h1>
-      <p class="lead">CarryCare brings your allergies, conditions, medications, vaccines and recent results together in one clear view. Review it before a visit, print it, and share only what you choose by QR code.</p>
+      <h1 id="welcome-title">Check in at any clinic without a clipboard</h1>
+      <p class="lead">CarryCare brings your allergies, conditions, medications, vaccines and recent results together in one clear view, with a digital check-in form instead of paper. Show an expiring QR code at the front desk and the clinic gets your details straight into its system.</p>
       <ol class="steps">
-        <li><strong>Prepare.</strong> Review your record and write down questions for your doctor.</li>
-        <li><strong>Print.</strong> Take a one-page summary or a wallet-sized emergency card.</li>
-        <li><strong>Share.</strong> Pick the sections to share and create an expiring QR code.</li>
+        <li><strong>Review.</strong> See your record in one place, with results outside the normal range flagged.</li>
+        <li><strong>Fill in.</strong> Add your reason for visit, insurance and questions in the digital check-in form.</li>
+        <li><strong>Check in.</strong> Choose what to share and show a QR code that expires in 15 minutes.</li>
       </ol>
       <div class="actions" style="margin: .5rem 0 1rem;">
         <a class="btn btn-primary" href="./launch.html?demo=1" id="demo-main">Try the demo patient</a>
         <a class="btn" href="./launch.html?picker=1">Search all sandbox patients</a>
       </div>
-      <section aria-labelledby="demo-list-title" id="demo-section" hidden>
-        <h2 id="demo-list-title">Or pick a demo patient</h2>
-        <ul class="demo-list" id="demo-list"></ul>
+      <!-- Patient dropdown: demo patients first, then every realistic synthetic
+           patient on the sandbox, loaded live from its open FHIR server -->
+      <section class="card patient-chooser" aria-labelledby="chooser-title">
+        <h2 id="chooser-title">Or choose any patient</h2>
+        <div class="chooser-row">
+          <div class="field">
+            <label for="patient-filter">Search by name</label>
+            <input id="patient-filter" type="search" autocomplete="off" placeholder="For example: Abbott" aria-describedby="patient-count">
+          </div>
+          <div class="field chooser-select">
+            <label for="patient-select">Patient</label>
+            <select id="patient-select" aria-describedby="patient-about"></select>
+          </div>
+        </div>
+        <p class="hint" id="patient-count" role="status" aria-live="polite">Loading sandbox patients…</p>
+        <p id="patient-about" class="patient-about"></p>
+        <p><a class="btn btn-primary" id="patient-go" href="./launch.html?demo=1">Sign in as this patient</a></p>
       </section>
       <p class="small">All patients are synthetic records from the SMART Health IT sandbox. No real records are used.</p>
       <p class="small"><a href="./launch.html">Use the sandbox's own login list</a> · <a href="./health.html">Health check</a></p>
@@ -446,27 +461,128 @@
     // Demo patient list for the signed-out view. The list lives in
     // demo-patients.js so it can be changed without touching this file.
     // ------------------------------------------------------------------
-    function renderDemoPatients() {
-      var list = Array.isArray(window.CARRYCARE_DEMO_PATIENTS) ? window.CARRYCARE_DEMO_PATIENTS : [];
-      list = list.filter(function (p) { return p && /^[A-Za-z0-9\-.]{1,64}$/.test(String(p.id || "")); });
-      if (!list.length) return;
-      var featured = list.filter(function (p) { return p.featured; })[0] || list[0];
+    // Main button: the featured demo patient from demo-patients.js.
+    var SAFE_PATIENT_ID = /^[A-Za-z0-9\-.]{1,64}$/;
+    var DEMO = (Array.isArray(window.CARRYCARE_DEMO_PATIENTS) ? window.CARRYCARE_DEMO_PATIENTS : [])
+      .filter(function (p) { return p && SAFE_PATIENT_ID.test(String(p.id || "")); });
+    function renderDemoButton() {
+      if (!DEMO.length) return;
+      var featured = DEMO.filter(function (p) { return p.featured; })[0] || DEMO[0];
       $("demo-main").textContent = "Try the demo patient: " + (featured.name || "demo");
-      var ul = clear($("demo-list"));
-      list.forEach(function (p) {
-        ul.appendChild(el("li", {}, [el("a", { attrs: { href: "./launch.html?patient=" + enc(p.id) } }, [
-          el("span", { className: "demo-name", text: p.name || "Sandbox patient" }),
-          p.about ? el("span", { className: "demo-about", text: p.about }) : null
-        ])]));
-      });
-      $("demo-section").hidden = false;
     }
-    renderDemoPatients();
+    renderDemoButton();
+
+    // ------------------------------------------------------------------
+    // Patient dropdown. Requests every realistic synthetic patient from the
+    // sandbox's open FHIR server (Patient?_tag=synthea-5-2019, which leaves
+    // out other developers' test records), reads name, gender, birthDate and
+    // deceased[x], and lists them under the demo patients.
+    // ------------------------------------------------------------------
+    var SANDBOX_FHIR = "https://r4.smarthealthit.org";
+    var SYNTHEA_TAG = "https://smarthealthit.org/tags|synthea-5-2019";
+    var chooser = { all: [], demo: [] };
+
+    function describePatient(p) {
+      var bits = [];
+      if (p.gender) bits.push(p.gender.charAt(0).toUpperCase() + p.gender.slice(1));
+      if (p.birthDate) bits.push("born " + p.birthDate.slice(0, 4));
+      if (p.died !== null) bits.push(p.died ? "died " + p.died.slice(0, 4) : "deceased");
+      return bits.join(", ");
+    }
+
+    function toChoice(resource) {
+      var died = resource.deceasedDateTime ? resource.deceasedDateTime : (resource.deceasedBoolean === true ? "" : null);
+      var n = Array.isArray(resource.name) ? (resource.name.filter(function (x) { return x && x.use === "official"; })[0] || resource.name[0]) : null;
+      var family = n && n.family ? n.family : "";
+      var given = n && Array.isArray(n.given) ? n.given.join(" ") : "";
+      var label = family && given ? family + ", " + given : (formatName(resource) || "Unnamed patient");
+      return { id: resource.id, label: label, gender: resource.gender, birthDate: resource.birthDate || "", died: died };
+    }
+
+    // Follows the server's "next" links so all pages are loaded (about 3 requests).
+    async function loadSandboxPatients() {
+      try {
+        var cached = sessionStorage.getItem("carrycare-sandbox-patients");
+        if (cached) return JSON.parse(cached);
+      } catch (e) { /* storage unavailable */ }
+      var url = SANDBOX_FHIR + "/Patient?_tag=" + enc(SYNTHEA_TAG) + "&_count=250&_sort=family&_elements=name,gender,birthDate,deceasedBoolean,deceasedDateTime";
+      var list = [];
+      for (var page = 0; url && page < 6; page++) {
+        var res = await fetch(url, { headers: { accept: "application/fhir+json" } });
+        if (!res.ok) throw new Error("status " + res.status);
+        var bundle = await res.json();
+        (bundle.entry || []).forEach(function (e) { if (e.resource && SAFE_PATIENT_ID.test(String(e.resource.id || ""))) list.push(toChoice(e.resource)); });
+        var next = (bundle.link || []).filter(function (l) { return l.relation === "next"; })[0];
+        url = next && /^https:\/\/r4\.smarthealthit\.org\//.test(next.url) ? next.url : null;
+      }
+      list.sort(function (a, b) { return a.label.localeCompare(b.label); });
+      try { sessionStorage.setItem("carrycare-sandbox-patients", JSON.stringify(list)); } catch (e) { /* too big or blocked */ }
+      return list;
+    }
+
+    // Rebuilds the dropdown, keeping only patients whose name matches the search box.
+    function fillChooser() {
+      var select = $("patient-select"), q = $("patient-filter").value.trim().toLowerCase();
+      var keep = select.value;
+      var match = function (label) { return !q || label.toLowerCase().indexOf(q) >= 0; };
+      clear(select);
+      var demo = DEMO.filter(function (p) { return match(p.name || ""); });
+      if (demo.length) {
+        var g1 = el("optgroup", { attrs: { label: "Demo patients (recommended)" } });
+        demo.forEach(function (p) { var o = new Option((p.name || "Demo patient") + (p.featured ? " (featured)" : ""), p.id); g1.appendChild(o); });
+        select.appendChild(g1);
+      }
+      var demoIds = DEMO.map(function (p) { return p.id; });
+      var rest = chooser.all.filter(function (p) { return demoIds.indexOf(p.id) < 0 && match(p.label); });
+      if (rest.length) {
+        var g2 = el("optgroup", { attrs: { label: "All synthetic sandbox patients (" + rest.length + ")" } });
+        rest.forEach(function (p) { var d = describePatient(p); g2.appendChild(new Option(p.label + (d ? " (" + d + ")" : ""), p.id)); });
+        select.appendChild(g2);
+      }
+      if (!select.options.length) select.appendChild(new Option("No patients match that name", ""));
+      if (keep && Array.prototype.some.call(select.options, function (o) { return o.value === keep; })) select.value = keep;
+      updateChoice();
+    }
+
+    // Shows a short description of the chosen patient and points the button at them.
+    function updateChoice() {
+      var id = $("patient-select").value, go = $("patient-go"), about = $("patient-about");
+      if (!id) { about.textContent = ""; go.setAttribute("aria-disabled", "true"); go.removeAttribute("href"); return; }
+      go.removeAttribute("aria-disabled");
+      go.setAttribute("href", "./launch.html?patient=" + enc(id));
+      var demo = DEMO.filter(function (p) { return p.id === id; })[0];
+      var info = chooser.all.filter(function (p) { return p.id === id; })[0];
+      about.textContent = demo && demo.about ? demo.about
+        : info ? describePatient(info) + (info.died !== null ? ". CarryCare shows a deceased patient's record read-only, with check-in turned off." : ".")
+        : "";
+    }
+
+    $("patient-select").addEventListener("change", updateChoice);
+    $("patient-filter").addEventListener("input", function () {
+      fillChooser();
+      var count = $("patient-select").querySelectorAll("option[value]:not([value=''])").length;
+      $("patient-count").textContent = count + " matching patient" + (count === 1 ? "" : "s") + ".";
+    });
+
+    // Runs only on the signed-out start page (called when no one is signed in).
+    function initChooser() {
+    fillChooser();   // demo patients show straight away
+    loadSandboxPatients().then(function (list) {
+      chooser.all = list;
+      fillChooser();
+      var demoIds = DEMO.map(function (p) { return p.id; });
+      var others = list.filter(function (p) { return demoIds.indexOf(p.id) < 0; }).length;
+      $("patient-count").textContent = (DEMO.length + others) + " patients: " + DEMO.length + " demo patients and " + others + " more synthetic sandbox patients. Type a name to narrow the list.";
+    }, function () {
+      $("patient-count").textContent = "Couldn't load the full sandbox list right now, so only the demo patients are shown. You can still use Search all sandbox patients.";
+    });
+    }
 
     // ------------------------------------------------------------------
     // Start-up: finish the SMART sign-in, then load the record.
     // ------------------------------------------------------------------
     FHIR.oauth2.ready().then(start, function (error) {
+      initChooser();
       if (cameBackFromAuth) {
         $("signed-out").hidden = false;
         showError("Sign-in did not finish. " + plainError(error) + " Please try signing in again.");

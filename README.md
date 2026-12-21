@@ -111,6 +111,8 @@ window.CARRYCARE_DEMO_PATIENTS = [
 ];
 ```
 
+The start page also has an **"Or choose any patient" dropdown**: the demo patients first, then every realistic synthetic patient on the sandbox (about 620, loaded live from `https://r4.smarthealthit.org` using the `synthea-5-2019` tag, which leaves out other developers' test records). Type in **Search by name** to narrow it. Deceased patients are marked "died [year]".
+
 - **Add a patient:** open https://patient-browser.smarthealthit.org, choose R4, open a patient, copy their id, and add a line to the list.
 - **Remove or reorder:** delete or move lines. The order on the page follows the list.
 - **Change the main button:** put `featured: true` on the patient you want behind "Try the demo patient".
