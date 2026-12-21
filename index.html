@@ -107,7 +107,10 @@
     #qr img, #qr canvas { background: #fff; padding: 12px; border-radius: 10px; max-width: 100%; height: auto; }
     .countdown { font-size: 1.1rem; font-weight: 700; margin: 0; }
     .countdown.ended { color: var(--danger); }
-    .intake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .75rem 1rem; }
+    .intake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .75rem 1rem; align-items: stretch; }
+    /* Side-by-side fields: label at the top, box pushed to the bottom, so boxes line up even when one label wraps */
+    .intake-grid > .field { justify-content: space-between; }
+    .intake-grid > .field > textarea, .intake-grid > .field > input { margin-top: auto; }
     .intake-grid .full { grid-column: 1 / -1; }
     .intake-actions { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; margin-top: 1rem; }
     .intake-actions .hint { margin: 0; }
