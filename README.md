@@ -27,6 +27,7 @@ Every time a patient sees a new doctor, visits urgent care or travels, they're h
 | Step | Feature |
 |---|---|
 | **Review** | A one-page summary from the patient's own record: allergy alert at the top, summary counts, latest result per test with High/Low labels and the previous value, active conditions, current medications and vaccines. |
+| **Update personal details** | A "My personal details" form for preferred name, phone, email, home address, emergency contact (name, relationship, phone), healthcare provider (name, clinic, phone) and preferred pharmacy. Fields are filled in from the record where it has them (`Patient.telecom`, `address`, `contact`, `generalPractitioner`) and marked "from your record". CarryCare can't change the official record, so updates are saved in the browser and sent with the QR code. The emergency contact and provider also print on the emergency card. |
 | **Fill in check-in details (no paper)** | A digital check-in form replaces the clipboard: reason for visit, symptoms, medicines or supplements not in the record, new allergies, insurance (plan, member ID, group number) and questions for the doctor. Saved only in the browser until the patient shares it. |
 | **Check in** | **Check in now** creates a 15-minute QR code with a live countdown for the front desk. Or the patient picks what to share and how long the link lasts: 15 minutes (at the desk), 48 hours (sending ahead for online check-in, with a copy-link button) or 7 days (ongoing care). **Stop sharing now** cancels the link straight away. |
 | **Keep a copy** | **Download PDF** saves the same readable summary the clinic receives. **Print emergency card** (optional) prints allergies, conditions, medications and the QR code for a wallet. |
@@ -43,7 +44,7 @@ The shared file follows the draft *Patient-Shared Health Document via SMART Heal
 | `PatientSharedBundle`: Bundle `type: collection`, one Patient plus shared content, no Composition | Yes |
 | US Core Condition, MedicationRequest, AllergyIntolerance, Immunization (required to persist) | Yes, plus Observations (vitals and labs) |
 | `PatientSharedDocumentReference` with a FHIR-rendered PDF (LOINC `60591-5`) | Yes: a readable PDF of every shared section |
-| Patient Story PDF (LOINC `51855-5`) | Yes: the digital check-in form, when the patient includes it |
+| Patient Story PDF (LOINC `51855-5`) | Yes: the patient's personal details and digital check-in form, when the patient includes them |
 | Category `patient-shared`, `PATAST` security tag, subject and author = the Patient | Yes |
 | Patient can revoke the link | Yes: **Stop sharing now** (and sign-out) deactivates the link |
 | Ahead-of-time check-in (pasted link) | Yes: **Copy link for online check-in** |
@@ -137,6 +138,7 @@ To test locally: `python3 -m http.server 8000`, then open `http://localhost:8000
 - [ ] "Previous" shows a direction word, or "No earlier result"
 - [ ] Resolved conditions and stopped medications are only in the collapsible history lists
 - [ ] A patient with very little data still shows every section with a clear empty message
+- [ ] Personal details are filled in from the record where possible (marked "from your record"), save with **Save personal details**, and appear on the emergency card
 - [ ] Check-in details save as you type and are still there after reloading the page
 - [ ] **Check in now** shows a QR code with a 15-minute countdown; the QR disappears when the time runs out
 - [ ] **Stop sharing now** makes the QR stop working (scanning it afterwards fails)

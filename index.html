@@ -118,6 +118,7 @@
     .save-note.ok { color: var(--ok); background: var(--ok-soft); border: 1px solid var(--ok); border-radius: 9px; padding: .35rem .7rem; font-weight: 600; font-size: .95rem; }
     .save-note.warn { color: var(--danger); font-weight: 600; font-size: .95rem; }
     .intake-grid textarea { min-height: 4.5rem; }
+    .intake-grid fieldset { margin: 0; }
     .intake-grid input { width: 100%; }
     .field-row .field { flex: 1 1 12rem; }
     .status-region:empty { display: none; }
@@ -250,8 +251,43 @@
       </section>
 
       <section class="card card-only" aria-label="Emergency contact">
-        <p>Emergency contact: <span class="write-line"></span></p>
-        <p>Phone: <span class="write-line"></span></p>
+        <p>Emergency contact: <span id="card-ec"><span class="write-line"></span></span></p>
+        <p>Phone: <span id="card-ec-phone"><span class="write-line"></span></span></p>
+        <p>My healthcare provider: <span id="card-provider"><span class="write-line"></span></span></p>
+      </section>
+
+      <!-- Personal details the patient can update. CarryCare can't change the
+           official record, so these travel with the QR code instead. -->
+      <section class="card not-card no-print" id="details-section" aria-labelledby="details-title">
+        <h2 id="details-title">My personal details</h2>
+        <p class="hint">Keep these up to date for the clinic. CarryCare can't change your official health record, so updates are saved in this browser and sent with your QR code when you include them. They're removed when you sign out.</p>
+        <div class="intake-grid">
+          <div class="field full"><label for="details-preferred">Preferred name</label><input id="details-preferred" type="text" autocomplete="off"></div>
+          <div class="field"><label for="details-phone">Phone</label><input id="details-phone" type="tel" autocomplete="off"></div>
+          <div class="field"><label for="details-email">Email</label><input id="details-email" type="email" autocomplete="off"></div>
+          <div class="field full"><label for="details-address">Home address</label><input id="details-address" type="text" autocomplete="off"></div>
+          <fieldset class="full">
+            <legend>Emergency contact</legend>
+            <div class="field-row">
+              <div class="field"><label for="ec-name">Name</label><input id="ec-name" type="text" autocomplete="off"></div>
+              <div class="field"><label for="ec-relationship">Relationship</label><input id="ec-relationship" type="text" autocomplete="off" placeholder="For example: Daughter"></div>
+              <div class="field"><label for="ec-phone">Phone</label><input id="ec-phone" type="tel" autocomplete="off"></div>
+            </div>
+          </fieldset>
+          <fieldset class="full">
+            <legend>My healthcare provider</legend>
+            <div class="field-row">
+              <div class="field"><label for="provider-name">Provider name</label><input id="provider-name" type="text" autocomplete="off" placeholder="For example: Dr. Ana Patel"></div>
+              <div class="field"><label for="provider-practice">Clinic or practice</label><input id="provider-practice" type="text" autocomplete="off"></div>
+              <div class="field"><label for="provider-phone">Phone</label><input id="provider-phone" type="tel" autocomplete="off"></div>
+            </div>
+          </fieldset>
+          <div class="field full"><label for="details-pharmacy">Preferred pharmacy</label><input id="details-pharmacy" type="text" autocomplete="off"></div>
+        </div>
+        <div class="intake-actions">
+          <button class="btn btn-primary" type="button" id="details-save">Save personal details</button>
+          <p class="hint save-note" id="details-saved" role="status" aria-live="polite"></p>
+        </div>
       </section>
 
       <!-- Digital check-in: replaces the paper intake form on the clipboard -->
@@ -306,6 +342,7 @@
               <label><input type="checkbox" name="share" value="conditions" checked> Conditions</label>
               <label><input type="checkbox" name="share" value="immunizations" checked> Vaccines</label>
               <label><input type="checkbox" name="share" value="results" checked> Recent results</label>
+              <label><input type="checkbox" name="share" value="details" checked> My personal details</label>
               <label><input type="checkbox" name="share" value="intake" checked> My check-in details</label>
             </div>
           </fieldset>
@@ -637,7 +674,9 @@
       renderConditions(app.data.conditions);
       renderMedications(app.data.medications);
       renderImmunizations(app.data.immunizations);
-      setupIntake(pid);
+      setupForm("details", pid, recordDetails(app.patient));
+      setupForm("intake", pid);
+      renderCardContact();
 
       setStatus("Your health summary is ready.");
       if (app.sessionExpired) showSessionEnded();
@@ -935,7 +974,7 @@
       box.hidden = false;
       $("conditions-title").textContent = "Conditions as last recorded";
       $("medications-title").textContent = "Medications as last recorded";
-      ["checkin-btn", "card-btn", "intake-section", "share-section"].forEach(function (id) { $(id).hidden = true; });
+      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section"].forEach(function (id) { $(id).hidden = true; });
     }
 
     // Allergy banner: words and an icon-free text label, so meaning never depends on colour.
@@ -1100,9 +1139,10 @@
     }
 
     // ------------------------------------------------------------------
-    // Digital check-in form: replaces the paper intake form on the clipboard.
-    // Saved in this browser's localStorage only (keyed by patient), sent only
-    // when the patient includes it in a QR code, removed on sign-out.
+    // Patient-entered forms (personal details and the digital check-in form).
+    // CarryCare can't change the official record, so these are saved in this
+    // browser's localStorage only (keyed by patient), sent only when the
+    // patient includes them in a QR code, and removed on sign-out.
     // ------------------------------------------------------------------
     var INTAKE_FIELDS = [
       { id: "intake-reason",    key: "reason",    label: "Reason for visit" },
@@ -1114,51 +1154,124 @@
       { id: "intake-group",     key: "group",     label: "Insurance group number" },
       { id: "intake-questions", key: "questions", label: "Questions for my doctor" }
     ];
-    function intakeKey(pid) { return "carrycare-intake-" + pid; }
-    function readIntake() {
+    var DETAILS_FIELDS = [
+      { id: "details-preferred",     key: "preferred",        label: "Preferred name" },
+      { id: "details-phone",         key: "phone",            label: "Phone" },
+      { id: "details-email",         key: "email",            label: "Email" },
+      { id: "details-address",       key: "address",          label: "Home address" },
+      { id: "ec-name",               key: "ecName",           label: "Emergency contact" },
+      { id: "ec-relationship",       key: "ecRelationship",   label: "Emergency contact relationship" },
+      { id: "ec-phone",              key: "ecPhone",          label: "Emergency contact phone" },
+      { id: "provider-name",         key: "providerName",     label: "Healthcare provider" },
+      { id: "provider-practice",     key: "providerPractice", label: "Clinic or practice" },
+      { id: "provider-phone",        key: "providerPhone",    label: "Provider phone" },
+      { id: "details-pharmacy",      key: "pharmacy",         label: "Preferred pharmacy" }
+    ];
+    var FORMS = {
+      details: { title: "personal details", fields: DETAILS_FIELDS, store: "carrycare-details-", saveId: "details-save", noteId: "details-saved" },
+      intake:  { title: "check-in details", fields: INTAKE_FIELDS,  store: "carrycare-intake-",  saveId: "intake-save",  noteId: "intake-saved" }
+    };
+
+    function formKey(name, pid) { return FORMS[name].store + pid; }
+    function readForm(name) {
       var out = {};
-      INTAKE_FIELDS.forEach(function (f) { out[f.key] = $(f.id).value.trim(); });
+      FORMS[name].fields.forEach(function (f) { out[f.key] = $(f.id).value.trim(); });
       return out;
     }
-    function intakeHasContent(intake) { return INTAKE_FIELDS.some(function (f) { return !!intake[f.key]; }); }
+    function formHasContent(name, values) { return FORMS[name].fields.some(function (f) { return !!values[f.key]; }); }
+    function readIntake() { return readForm("intake"); }
+    function intakeHasContent(values) { return formHasContent("intake", values); }
 
-    // Saves the check-in form to this browser. Returns false if the browser
-    // blocks storage (for example, some private-browsing modes).
-    function saveIntake(pid) {
-      try { localStorage.setItem(intakeKey(pid), JSON.stringify(readIntake())); return true; }
+    // Saves one form to this browser. Returns false if the browser blocks
+    // storage (for example, some private-browsing modes).
+    function saveForm(name, pid) {
+      try { localStorage.setItem(formKey(name, pid), JSON.stringify(readForm(name))); return true; }
       catch (e) { return false; }
     }
 
-    function setupIntake(pid) {
-      var saved = {};
-      try { saved = JSON.parse(localStorage.getItem(intakeKey(pid)) || "{}") || {}; } catch (e) { saved = {}; }
-      var note = $("intake-saved"), timer;
-      INTAKE_FIELDS.forEach(function (f) {
+    // Reads what the health record already holds for the personal details form:
+    // Patient.telecom (phone, email), Patient.address, Patient.contact[0]
+    // (emergency contact) and Patient.generalPractitioner[0] (provider).
+    function recordDetails(patient) {
+      var out = {};
+      var tel = Array.isArray(patient.telecom) ? patient.telecom : [];
+      var phone = tel.filter(function (t) { return t.system === "phone" && t.value; })[0];
+      var email = tel.filter(function (t) { return t.system === "email" && t.value; })[0];
+      if (phone) out.phone = phone.value;
+      if (email) out.email = email.value;
+      var a = Array.isArray(patient.address) ? (patient.address.filter(function (x) { return x && x.use === "home"; })[0] || patient.address[0]) : null;
+      if (a) out.address = a.text || [(a.line || []).join(" "), a.city, [a.state, a.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+      var c = Array.isArray(patient.contact) ? patient.contact[0] : null;
+      if (c) {
+        if (c.name) out.ecName = c.name.text || [(c.name.given || []).join(" "), c.name.family].filter(Boolean).join(" ");
+        if (c.relationship && c.relationship[0]) out.ecRelationship = codeText(c.relationship[0]);
+        var cp = (c.telecom || []).filter(function (t) { return t.system === "phone" && t.value; })[0];
+        if (cp) out.ecPhone = cp.value;
+      }
+      var gp = Array.isArray(patient.generalPractitioner) ? patient.generalPractitioner[0] : null;
+      if (gp && gp.display) out.providerName = gp.display;
+      Object.keys(out).forEach(function (k) { if (!out[k]) delete out[k]; });
+      return out;
+    }
+
+    // Loads a form (saved values first, then anything from the record), saves
+    // as the patient types, and wires its Save button with a clear confirmation.
+    function setupForm(name, pid, fromRecord) {
+      var form = FORMS[name], saved = {};
+      try { saved = JSON.parse(localStorage.getItem(formKey(name, pid)) || "{}") || {}; } catch (e) { saved = {}; }
+      fromRecord = fromRecord || {};
+      var note = $(form.noteId), timer, usedRecord = false;
+      form.fields.forEach(function (f) {
         var input = $(f.id);
-        if (typeof saved[f.key] === "string") input.value = saved[f.key];
+        if (typeof saved[f.key] === "string" && saved[f.key]) input.value = saved[f.key];
+        else if (fromRecord[f.key]) {
+          input.value = fromRecord[f.key];
+          usedRecord = true;
+          var label = document.querySelector('label[for="' + f.id + '"]');
+          if (label) label.appendChild(el("span", { className: "hint from-record", text: " (from your record)" }));
+        }
         // Typing still saves automatically, so nothing is lost if Save isn't pressed.
         input.addEventListener("input", function () {
-          saveIntake(pid);
+          var marker = document.querySelector('label[for="' + f.id + '"] .from-record');
+          if (marker) marker.remove();
+          saveForm(name, pid);
           clearTimeout(timer);
           note.className = "hint save-note";
           timer = setTimeout(function () { note.textContent = "Changes saved automatically in this browser. Press Save to confirm."; }, 700);
+          if (name === "details") renderCardContact();
         });
       });
-      if (intakeHasContent(readIntake())) note.textContent = "Your check-in details saved in this browser have been loaded.";
+      if (Object.keys(saved).some(function (k) { return saved[k]; })) note.textContent = "Your " + form.title + " saved in this browser have been loaded.";
+      else if (usedRecord) note.textContent = "Some fields were filled in from your health record. Check them and update anything that has changed.";
 
       // Save button: saves now and shows a clear, timed confirmation
       // (a word and a tick, not only a colour).
-      $("intake-save").addEventListener("click", function () {
+      $(form.saveId).addEventListener("click", function () {
         clearTimeout(timer);
         var time = new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-        if (saveIntake(pid)) {
+        if (saveForm(name, pid)) {
           note.className = "hint save-note ok";
           note.textContent = "✓ Saved in this browser at " + time + ". Only you can see it until you share it in a QR code.";
         } else {
           note.className = "hint save-note warn";
           note.textContent = "Couldn't save: this browser is blocking storage. Your details will still be sent if you create a QR code now.";
         }
+        if (name === "details") renderCardContact();
       });
+    }
+
+    // Emergency card: prints the emergency contact and provider when known,
+    // or blank lines to write on when they aren't.
+    function renderCardContact() {
+      var d = readForm("details");
+      var fill = function (id, text) {
+        var span = clear($(id));
+        if (text) span.appendChild(el("strong", { text: text }));
+        else span.appendChild(el("span", { className: "write-line" }));
+      };
+      fill("card-ec", [d.ecName, d.ecRelationship ? "(" + d.ecRelationship + ")" : ""].filter(Boolean).join(" "));
+      fill("card-ec-phone", d.ecPhone);
+      fill("card-provider", [d.providerName, d.providerPractice, d.providerPhone].filter(Boolean).join(", "));
     }
 
     // ------------------------------------------------------------------
@@ -1218,13 +1331,19 @@
       p.gap();
     }
 
-    function pdfIntake(p, intake) {
-      INTAKE_FIELDS.forEach(function (f) { p.heading(f.label, 11); p.line(intake[f.key] || "Not provided"); p.gap(4); });
+    function pdfForm(p, name, values) {
+      FORMS[name].fields.forEach(function (f) { p.heading(f.label, 11); p.line(values[f.key] || "Not provided"); p.gap(4); });
+    }
+
+    // Adds the patient's own forms (personal details, check-in details) that have content.
+    function pdfPatientForms(p, parts) {
+      if (parts.details && formHasContent("details", parts.details)) { p.gap(6); p.heading("My personal details", 14); pdfForm(p, "details", parts.details); }
+      if (parts.intake && formHasContent("intake", parts.intake)) { p.gap(6); p.heading("My check-in details", 14); pdfForm(p, "intake", parts.intake); }
     }
 
     // Readable PDF of the chosen record sections (CMS "FHIR-rendered PDF", LOINC 60591-5).
-    // Pass intake to add the check-in details at the end (used for Download PDF).
-    function buildSummaryPdf(chosen, intake) {
+    // Pass parts ({ details, intake }) to add the patient's forms at the end (used for Download PDF).
+    function buildSummaryPdf(chosen, parts) {
       var d = app.data, p = newPdf(), has = function (k) { return chosen.indexOf(k) >= 0; };
       pdfHeader(p, "Health summary");
       if (has("allergies")) pdfList(p, "Allergies", d.allergies.current,
@@ -1242,23 +1361,24 @@
       if (has("results")) pdfList(p, "Recent results (latest per test)", d.results.rows,
         function (r) { return r.name + ": " + r.value.text + (r.flag ? " [" + r.flag.label + "]" : "") + (r.date ? " - " + fmtDate(r.date) : "") + (r.range ? " (normal: " + r.range + ")" : ""); },
         d.results.ok ? "No recent results recorded." : "Results could not be loaded.");
-      if (intake && intakeHasContent(intake)) { p.gap(6); p.heading("My check-in details", 14); pdfIntake(p, intake); }
+      if (parts) pdfPatientForms(p, parts);
       return p.doc;
     }
 
-    // Patient-written check-in note (CMS "Patient Story PDF", LOINC 51855-5).
-    function buildIntakePdf(intake) {
+    // Patient-written note (CMS "Patient Story PDF", LOINC 51855-5) with the
+    // personal details and/or check-in details the patient chose to share.
+    function buildPatientNotePdf(parts) {
       var p = newPdf();
-      pdfHeader(p, "Patient check-in details");
-      p.line("Written by the patient in place of a paper intake form.", { size: 9 }); p.gap();
-      pdfIntake(p, intake);
+      pdfHeader(p, "Patient-reported details");
+      p.line("Written by the patient in place of paper forms. Not verified against the official record.", { size: 9 });
+      pdfPatientForms(p, parts);
       return p.doc;
     }
 
     function pdfBase64(doc) { return doc.output("datauristring").split(",").pop(); }
 
     $("pdf-btn").addEventListener("click", function () {
-      try { buildSummaryPdf(SECTION_ORDER, readIntake()).save("CarryCare summary.pdf"); }
+      try { buildSummaryPdf(SECTION_ORDER, { details: readForm("details"), intake: readForm("intake") }).save("CarryCare summary.pdf"); }
       catch (error) { setStatus(plainError(error)); }
     });
 
@@ -1290,7 +1410,8 @@
       if (app.activeLink) revokeLink(app.activeLink, true);
       try {
         if (app.client && app.client.patient.id) {
-          localStorage.removeItem(intakeKey(app.client.patient.id));
+          localStorage.removeItem(formKey("intake", app.client.patient.id));
+          localStorage.removeItem(formKey("details", app.client.patient.id));
           localStorage.removeItem("carrycare-questions-" + app.client.patient.id);   // older versions
         }
       } catch (e) { /* storage unavailable */ }
@@ -1304,7 +1425,7 @@
     // SMART Health Links: https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
     // ------------------------------------------------------------------
     var SECTION_ORDER = ["allergies", "medications", "conditions", "immunizations", "results"];
-    var SECTION_LABELS = { allergies: "Allergies", medications: "Medications", conditions: "Conditions", immunizations: "Vaccines", results: "Recent results", intake: "your check-in details" };
+    var SECTION_LABELS = { allergies: "Allergies", medications: "Medications", conditions: "Conditions", immunizations: "Vaccines", results: "Recent results", details: "your personal details", intake: "your check-in details" };
 
     function chosenSections() {
       return Array.prototype.slice.call(document.querySelectorAll('input[name="share"]:checked')).map(function (i) { return i.value; });
@@ -1346,7 +1467,7 @@
     function buildSharedBundle(chosen) {
       var patientUrl = "urn:uuid:" + uuid();
       var entries = [{ fullUrl: patientUrl, resource: JSON.parse(JSON.stringify(app.patient)) }];
-      var dataKeys = chosen.filter(function (k) { return k !== "intake"; });
+      var dataKeys = chosen.filter(function (k) { return k !== "intake" && k !== "details"; });
       dataKeys.forEach(function (key) {
         resourcesFor(key).forEach(function (resource) {
           var copy = JSON.parse(JSON.stringify(resource));
@@ -1362,11 +1483,15 @@
         entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "60591-5", "Patient summary Document",
           "Health summary from " + APP_NAME, pdfBase64(buildSummaryPdf(dataKeys))) });
       }
-      var intake = readIntake();
-      var noteIncluded = chosen.indexOf("intake") >= 0 && intakeHasContent(intake);
-      if (noteIncluded) {
+      // Patient-written forms go in one Patient Note PDF.
+      var parts = {}, noteIncluded = [];
+      ["details", "intake"].forEach(function (name) {
+        var values = readForm(name);
+        if (chosen.indexOf(name) >= 0 && formHasContent(name, values)) { parts[name] = values; noteIncluded.push(name); }
+      });
+      if (noteIncluded.length) {
         entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "51855-5", "Patient Note",
-          "Check-in details from the patient", pdfBase64(buildIntakePdf(intake))) });
+          "Details reported by the patient", pdfBase64(buildPatientNotePdf(parts))) });
       }
       var json = JSON.stringify({ resourceType: "Bundle", type: "collection", timestamp: new Date().toISOString(), entry: entries });
       // Point references to the patient at the Patient entry inside this bundle.
@@ -1387,8 +1512,9 @@
       errorBox.textContent = "";
       var chosen = chosenSections();
       if (!chosen.length) { errorBox.textContent = "Choose at least one thing to share."; return; }
-      if (chosen.length === 1 && chosen[0] === "intake" && !intakeHasContent(readIntake())) {
-        errorBox.textContent = "Your check-in details are empty. Fill them in above, or choose part of your record to share.";
+      var onlyForms = chosen.every(function (k) { return k === "intake" || k === "details"; });
+      if (onlyForms && !chosen.some(function (k) { return formHasContent(k, readForm(k)); })) {
+        errorBox.textContent = "The forms you chose are empty. Fill them in above, or choose part of your record to share.";
         return;
       }
       if (app.sharing) return;
@@ -1444,7 +1570,7 @@
       $("share-link").value = link;
       $("share-link").parentNode.hidden = false;
       $("stop-btn").hidden = false;
-      var labels = chosen.filter(function (k) { return k !== "intake" || noteIncluded; }).map(function (k) { return SECTION_LABELS[k]; });
+      var labels = chosen.filter(function (k) { return (k !== "intake" && k !== "details") || noteIncluded.indexOf(k) >= 0; }).map(function (k) { return SECTION_LABELS[k]; });
       $("share-summary").textContent = "Sharing: " + labels.join(", ") + ". Show this code at the front desk, or copy the link into the clinic's online check-in. Anyone who has the code or link can open it until it expires.";
       var holder = clear($("qr"));
       holder.hidden = false;
