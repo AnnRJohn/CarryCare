@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Signing in | CarryCare</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="demo-patients.js"></script>
   <style>
     body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; color: #18202e; background: #f5f7fa; }
     main { max-width: 34rem; margin: 12vh auto 0; padding: 1.5rem; background: #fff; border: 1px solid #d6dbe3; border-radius: 12px; }
@@ -32,7 +33,9 @@
     <!-- Shown only for launch.html?picker=1 -->
     <div id="picker" hidden>
       <p><button class="btn" id="browse" type="button">Browse all sandbox patients</button></p>
-      <p class="small">The sandbox login list only shows 10 patients. The patient browser lets you search all of them.</p>
+      <p class="small">The sandbox login list only shows 10 patients, and many are test records. The patient browser lets you search all of the realistic synthetic patients.</p>
+      <h2 class="small" style="margin-bottom:.25rem;">Or use a demo patient</h2>
+      <ul class="small" id="demo-links"></ul>
     </div>
 
     <p id="error" class="error" role="alert"></p>
@@ -44,6 +47,13 @@
     // stored as a separate Medication resource.
     var SCOPE = "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Medication.read patient/Immunization.read patient/Observation.read";
     var PICKER_ORIGIN = "https://patient-browser.smarthealthit.org";
+    // Demo patients come from demo-patients.js (edit that file to change the list).
+    // The fallback is used only if that file is missing.
+    var SAFE_ID = /^[A-Za-z0-9\-.]{1,64}$/;
+    var DEMO_PATIENTS = (Array.isArray(window.CARRYCARE_DEMO_PATIENTS) ? window.CARRYCARE_DEMO_PATIENTS : [])
+      .filter(function (p) { return p && SAFE_ID.test(String(p.id || "")); });
+    if (!DEMO_PATIENTS.length) DEMO_PATIENTS = [{ id: "76d2fa2d-66a6-4823-8dab-52cd70822844", name: "Mrs. Reyna Ziemann", featured: true }];
+    var FEATURED = DEMO_PATIENTS.filter(function (p) { return p.featured; })[0] || DEMO_PATIENTS[0];
 
     // Builds the SMART Health IT R4 sandbox address. The "/sim/..." segment tells
     // the sandbox this is a patient standalone launch (the 3). When a patient id
@@ -105,11 +115,45 @@
       window.addEventListener("message", onMessage);
     }
 
-    if (new URLSearchParams(location.search).get("picker") === "1") {
+    function nameFor(id) {
+      var match = DEMO_PATIENTS.filter(function (p) { return p.id === id; })[0];
+      return match && match.name ? match.name : "the selected sandbox patient";
+    }
+
+    // Shows the demo patients as links on the picker page.
+    function renderDemoLinks() {
+      var ul = document.getElementById("demo-links");
+      DEMO_PATIENTS.forEach(function (p) {
+        var a = document.createElement("a");
+        a.href = "./launch.html?patient=" + encodeURIComponent(p.id);
+        a.textContent = p.name || "Sandbox patient";
+        var li = document.createElement("li");
+        li.appendChild(a);
+        if (p.about) { li.appendChild(document.createTextNode(" – " + p.about)); }
+        ul.appendChild(li);
+      });
+    }
+
+    // launch.html?demo=1         -> sign straight in as the featured demo patient
+    // launch.html?patient=<id>   -> sign straight in as that sandbox patient
+    // launch.html?picker=1       -> choose any sandbox patient in the patient browser
+    // launch.html                -> the sandbox's own login list (also used by the SMART Launcher)
+    var query = new URLSearchParams(location.search);
+    var requestedId = query.get("patient");
+    if (query.get("demo") === "1" || (requestedId && SAFE_ID.test(requestedId))) {
+      var id = query.get("demo") === "1" ? FEATURED.id : requestedId;
+      document.getElementById("message").textContent = "Signing in as " + nameFor(id) + " (synthetic data)…";
+      authorize(id);
+    } else if (requestedId) {
+      document.getElementById("title").textContent = "Could not start sign-in";
+      document.getElementById("message").textContent = "That patient id doesn't look right. Go back and choose a patient from the list.";
+    } else if (query.get("picker") === "1") {
+      renderDemoLinks();
       document.getElementById("title").textContent = "Choose a sandbox patient";
       document.getElementById("message").textContent = "Search the SMART sandbox and pick one synthetic patient. CarryCare then signs in as that person.";
       document.getElementById("picker").hidden = false;
       document.getElementById("browse").addEventListener("click", choosePatient);
+      document.getElementById("browse").focus();
     } else {
       authorize();
     }

@@ -7,6 +7,7 @@
   <meta name="description" content="CarryCare helps patients prepare for a visit with a new doctor and share only the health information they choose by QR code.">
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="demo-patients.js"></script>
   <style>
     :root {
       --bg: #f5f7fa; --surface: #ffffff; --ink: #18202e; --muted: #4c5566; --line: #d6dbe3;
@@ -49,6 +50,11 @@
     .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; margin: 1.25rem 0; padding: 0; list-style: none; counter-reset: step; }
     .steps li { background: var(--accent-soft); border-radius: var(--radius); padding: .85rem 1rem; counter-increment: step; }
     .steps li::before { content: "Step " counter(step); display: block; font-size: .8rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+    .demo-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem; }
+    .demo-list a { display: block; height: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem 1rem; text-decoration: none; color: var(--ink); }
+    .demo-list a:hover { border-color: var(--accent); }
+    .demo-list .demo-name { font-weight: 700; color: var(--accent); display: block; }
+    .demo-list .demo-about { font-size: .9rem; color: var(--muted); display: block; margin-top: .2rem; }
     .patient { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
     .avatar { width: 3rem; height: 3rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 1.1rem; flex: none; }
     .facts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .35rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .95rem; }
@@ -151,8 +157,16 @@
         <li><strong>Print.</strong> Take a one-page summary or a wallet-sized emergency card.</li>
         <li><strong>Share.</strong> Pick the sections to share and create an expiring QR code.</li>
       </ol>
-      <p><a class="btn btn-primary" href="./launch.html">Sign in to the sandbox</a></p>
-      <p class="small"><a href="./launch.html?picker=1">Browse all sandbox patients</a> · <a href="./health.html">Health check</a> · Sign in as a sandbox patient. No real records are used.</p>
+      <div class="actions" style="margin: .5rem 0 1rem;">
+        <a class="btn btn-primary" href="./launch.html?demo=1" id="demo-main">Try the demo patient</a>
+        <a class="btn" href="./launch.html?picker=1">Search all sandbox patients</a>
+      </div>
+      <section aria-labelledby="demo-list-title" id="demo-section" hidden>
+        <h2 id="demo-list-title">Or pick a demo patient</h2>
+        <ul class="demo-list" id="demo-list"></ul>
+      </section>
+      <p class="small">All patients are synthetic records from the SMART Health IT sandbox. No real records are used.</p>
+      <p class="small"><a href="./launch.html">Use the sandbox's own login list</a> · <a href="./health.html">Health check</a></p>
     </section>
 
     <!-- Loading, empty and error messages are announced to screen readers -->
@@ -375,6 +389,27 @@
       box.appendChild(document.createTextNode(" to load your latest record."));
       box.hidden = false;
     }
+
+    // ------------------------------------------------------------------
+    // Demo patient list for the signed-out view. The list lives in
+    // demo-patients.js so it can be changed without touching this file.
+    // ------------------------------------------------------------------
+    function renderDemoPatients() {
+      var list = Array.isArray(window.CARRYCARE_DEMO_PATIENTS) ? window.CARRYCARE_DEMO_PATIENTS : [];
+      list = list.filter(function (p) { return p && /^[A-Za-z0-9\-.]{1,64}$/.test(String(p.id || "")); });
+      if (!list.length) return;
+      var featured = list.filter(function (p) { return p.featured; })[0] || list[0];
+      $("demo-main").textContent = "Try the demo patient: " + (featured.name || "demo");
+      var ul = clear($("demo-list"));
+      list.forEach(function (p) {
+        ul.appendChild(el("li", {}, [el("a", { attrs: { href: "./launch.html?patient=" + enc(p.id) } }, [
+          el("span", { className: "demo-name", text: p.name || "Sandbox patient" }),
+          p.about ? el("span", { className: "demo-about", text: p.about }) : null
+        ])]));
+      });
+      $("demo-section").hidden = false;
+    }
+    renderDemoPatients();
 
     // ------------------------------------------------------------------
     // Start-up: finish the SMART sign-in, then load the record.

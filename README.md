@@ -55,6 +55,7 @@ Every time a patient sees a new doctor, visits urgent care or travels, they're a
 |---|---|
 | `index.html` | App home and OAuth redirect target: loads the record, renders the summary, printing and sharing |
 | `launch.html` | Patient standalone sign-in against the SMART Health IT R4 sandbox. `launch.html?picker=1` opens the SMART patient browser so you can pick any sandbox patient, not just the 10 in the login list |
+| `demo-patients.js` | **The demo patient list.** Edit this file to change which synthetic patients appear on the start page and sign-in page |
 | `health.html` | Static hosting smoke check |
 | `.nojekyll` | Serves the files as-is on GitHub Pages |
 | `prompts/` | Course prompts used while building the app |
@@ -75,6 +76,31 @@ Every time a patient sees a new doctor, visits urgent care or travels, they're a
 | Health check | `https://<owner>.github.io/<repo>/health.html` |
 
 After a scope change, sign out and sign in again so the new permissions are granted.
+
+## Customising the demo patients
+
+The public sandbox's own login list shows only 10 patients, and many of them are test records other developers created (for example, several called "Ada Lovelace"). CarryCare's start page uses its own list instead, kept in `demo-patients.js`:
+
+```js
+window.CARRYCARE_DEMO_PATIENTS = [
+  { id: "76d2fa2d-66a6-4823-8dab-52cd70822844", name: "Mrs. Reyna Ziemann", about: "Adult, born 1974. Allergies, 7 active conditions…", featured: true },
+  { id: "79c96478-7878-4703-9e94-b999f2bc3295", name: "Mr. Tony Douglas", about: "Adult, born 1972…" }
+];
+```
+
+- **Add a patient:** open https://patient-browser.smarthealthit.org, choose R4, open a patient, copy their id, and add a line to the list.
+- **Remove or reorder:** delete or move lines. The order on the page follows the list.
+- **Change the main button:** put `featured: true` on the patient you want behind "Try the demo patient".
+- Use synthetic sandbox patients only.
+
+Sign-in links you can share:
+
+| Link | What it does |
+|---|---|
+| `launch.html?demo=1` | Signs in as the featured demo patient |
+| `launch.html?patient=<id>` | Signs in as that sandbox patient |
+| `launch.html?picker=1` | Search all sandbox patients, or pick one from the demo list |
+| `launch.html` | The sandbox's own login list |
 
 To test locally: `python3 -m http.server 8000`, then open `http://localhost:8000/`.
 
