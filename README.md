@@ -65,6 +65,7 @@ The shared file follows the draft *Patient-Shared Health Document via SMART Heal
 - **Honest data.** A failed search shows "couldn't load", never "none recorded". Results marked entered-in-error or cancelled are ignored. Preliminary results are labelled.
 - **No invented medical judgement.** High/Low labels appear only when the record has an interpretation or reference range. Trends report direction only ("Up from 131/84"), never "better" or "worse". There's no drug-interaction checking.
 - **Plain language.** Common tests get friendly names (e.g., "HbA1c (average blood sugar)") with the official name underneath. Units are readable (`mm[Hg]` → mmHg). Values are rounded sensibly.
+- **Deceased patients.** If the record has `Patient.deceasedDateTime` or `deceasedBoolean`, CarryCare shows a respectful notice with the date of death (or says it isn't recorded), shows "Died" and "Age at death" instead of a current age, relabels lists as "as last recorded", and turns off check-in, sharing and the emergency card. The record can still be downloaded as a PDF, which carries the same notice.
 - **Current vs. past.** Only active conditions and current medications are shown by default. Resolved and stopped items are in collapsible "history" lists.
 - **No paper.** The check-in form replaces the clipboard, the clinic gets the data digitally, and the patient keeps a PDF instead of a printout.
 - **Privacy by design.** Read-only scopes; selective sharing; short expiring links with a countdown; stop sharing at any time; check-in details stored only in the browser and deleted on sign-out; no health data in the URL or console.
@@ -142,6 +143,7 @@ To test locally: `python3 -m http.server 8000`, then open `http://localhost:8000
 - [ ] Unticking every section shows "Choose at least one thing to share"
 - [ ] **Download PDF** saves the summary with the check-in details
 - [ ] Sign out stops any active link and clears the session and the saved check-in details
+- [ ] A deceased sandbox patient shows the date of death, age at death and the notice, with check-in and sharing turned off
 - [ ] Tab through the page: focus is always visible
 - [ ] On a phone-width screen the results become stacked cards
 

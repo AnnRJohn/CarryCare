@@ -56,6 +56,8 @@
     .demo-list a:hover { border-color: var(--accent); }
     .demo-list .demo-name { font-weight: 700; color: var(--accent); display: block; }
     .demo-list .demo-about { font-size: .9rem; color: var(--muted); display: block; margin-top: .2rem; }
+    .deceased-notice { border-width: 2px; }
+    .deceased-notice p { margin: .25rem 0 0; }
     .patient { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
     .avatar { width: 3rem; height: 3rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 1.1rem; flex: none; }
     .facts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .35rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .95rem; }
@@ -201,6 +203,9 @@
       <h2 class="card-only" style="margin-top:1rem;">Emergency health card</h2>
 
       <!-- Allergies are the most safety-critical item, so they sit at the top -->
+      <!-- Shown only when Patient.deceasedBoolean or Patient.deceasedDateTime says the patient has died -->
+      <div id="deceased-notice" class="alert alert-neutral deceased-notice" role="note" hidden></div>
+
       <div id="allergy-alert" class="alert alert-neutral" role="note"></div>
 
       <ul class="tiles not-card" id="tiles" aria-label="Summary counts"></ul>
@@ -382,10 +387,12 @@
     function timeOf(value) { var d = parseDate(value); return d ? d.getTime() : 0; }
     function byNewest(dateFn) { return function (a, b) { return timeOf(dateFn(b)) - timeOf(dateFn(a)); }; }
 
-    function formatAge(birthDate) {
+    // Age in whole years from birthDate to endDate (today if not given).
+    function formatAge(birthDate, endDate) {
       var d = parseDate(birthDate);
       if (!d) return "";
-      var today = new Date();
+      var today = endDate ? parseDate(endDate) : new Date();
+      if (!today) return "";
       var age = today.getFullYear() - d.getFullYear();
       if (today.getMonth() < d.getMonth() || (today.getMonth() === d.getMonth() && today.getDate() < d.getDate())) age -= 1;
       return age + " years";
@@ -483,7 +490,9 @@
         return;
       }
 
+      app.deceased = deceasedInfo(app.patient);
       renderIdentity(app.patient);
+      applyDeceasedMode(app.patient);
       $("record").hidden = false;
       $("signed-in-actions").hidden = false;
 
@@ -763,6 +772,15 @@
       return (given + " " + (name.family || "")).trim();
     }
 
+    // Reads Patient.deceasedDateTime (date of death) or Patient.deceasedBoolean.
+    // Returns null for a living patient, or { date } where date may be empty
+    // when the record only says the patient has died.
+    function deceasedInfo(patient) {
+      if (patient.deceasedDateTime) return { date: patient.deceasedDateTime };
+      if (patient.deceasedBoolean === true) return { date: "" };
+      return null;
+    }
+
     function renderIdentity(patient) {
       var name = formatName(patient);
       $("record-title").textContent = name ? "Health summary for " + name : "Health summary";
@@ -770,14 +788,35 @@
       var initials = name ? name.split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).slice(0, 2).join("").toUpperCase() : "?";
       $("avatar").textContent = initials;
       var gender = patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "Not recorded";
-      var facts = [
-        ["Gender", gender],
-        ["Born", fmtDate(patient.birthDate) || "Not recorded"],
-        ["Age", formatAge(patient.birthDate) || "Not recorded"],
-        ["Summary prepared", fmtDate(new Date().toISOString())]
-      ];
+      var died = deceasedInfo(patient);
+      var facts = [["Gender", gender], ["Born", fmtDate(patient.birthDate) || "Not recorded"]];
+      if (died) {
+        facts.push(["Died", fmtDate(died.date) || "Date not recorded"]);
+        if (died.date && formatAge(patient.birthDate, died.date)) facts.push(["Age at death", formatAge(patient.birthDate, died.date)]);
+      } else {
+        facts.push(["Age", formatAge(patient.birthDate) || "Not recorded"]);
+      }
+      facts.push(["Summary prepared", fmtDate(new Date().toISOString())]);
       var list = clear($("identity-facts"));
       facts.forEach(function (f) { list.appendChild(el("li", {}, [f[0] + ": ", el("strong", { text: f[1] })])); });
+    }
+
+    // For a deceased patient: shows a respectful notice (with the date of death
+    // when recorded), relabels "current" lists, and turns off check-in and
+    // sharing. The record stays readable and can still be downloaded as a PDF.
+    function applyDeceasedMode(patient) {
+      var died = deceasedInfo(patient);
+      if (!died) return;
+      var name = formatName(patient) || "this patient";
+      var box = clear($("deceased-notice"));
+      box.appendChild(el("strong", { text: died.date
+        ? "This is the health record of " + name + ", who died on " + fmtDate(died.date) + "."
+        : "This is the health record of " + name + ", who has died. The date of death isn't recorded." }));
+      box.appendChild(el("p", { text: "Medications and conditions are shown as they were last recorded and may not have been updated. Check-in and sharing are turned off for this record. You can still download it as a PDF." }));
+      box.hidden = false;
+      $("conditions-title").textContent = "Conditions as last recorded";
+      $("medications-title").textContent = "Medications as last recorded";
+      ["checkin-btn", "card-btn", "intake-section", "share-section"].forEach(function (id) { $(id).hidden = true; });
     }
 
     // Allergy banner: words and an icon-free text label, so meaning never depends on colour.
@@ -809,8 +848,8 @@
       var flagged = data.results.rows.filter(function (r) { return r.flag; }).length;
       var lastVaccine = data.immunizations.items[0];
       var items = [
-        ["Active conditions", data.conditions.ok ? String(data.conditions.current.length) : "—"],
-        ["Current medications", data.medications.ok ? String(data.medications.current.length) : "—"],
+        [app.deceased ? "Conditions (last recorded)" : "Active conditions", data.conditions.ok ? String(data.conditions.current.length) : "—"],
+        [app.deceased ? "Medications (last recorded)" : "Current medications", data.medications.ok ? String(data.medications.current.length) : "—"],
         ["Results outside range", data.results.ok ? String(flagged) : "—"],
         ["Latest vaccine", lastVaccine ? lastVaccine.name + " · " + fmtDate(lastVaccine.date) : (data.immunizations.ok ? "None recorded" : "—")]
       ];
@@ -1039,12 +1078,17 @@
     }
 
     function pdfHeader(p, title) {
-      var pt = app.patient, age = formatAge(pt.birthDate);
+      var pt = app.patient, died = deceasedInfo(pt);
+      var age = died ? (died.date ? formatAge(pt.birthDate, died.date) : "") : formatAge(pt.birthDate);
       p.heading(title, 16);
-      p.line((formatName(pt) || "Name not recorded") + "  |  " + (pt.gender || "gender not recorded") +
-        "  |  Born " + (fmtDate(pt.birthDate) || "not recorded") + (age ? " (" + age + ")" : ""), { bold: true });
+      var who = (formatName(pt) || "Name not recorded") + "  |  " + (pt.gender || "gender not recorded") +
+        "  |  Born " + (fmtDate(pt.birthDate) || "not recorded");
+      if (died) who += "  |  Died " + (fmtDate(died.date) || "date not recorded") + (age ? " (aged " + age + ")" : "");
+      else if (age) who += " (" + age + ")";
+      p.line(who, { bold: true });
+      if (died) p.line("This person has died. Medications and conditions are shown as they were last recorded and may not have been updated.", { size: 9.5 });
       p.line("Prepared " + new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) +
-        " with " + APP_NAME + ". Shared by the patient. Synthetic sandbox data, not for clinical use.", { size: 9 });
+        " with " + APP_NAME + ". Synthetic sandbox data, not for clinical use.", { size: 9 });
       p.gap(6);
     }
 
@@ -1067,10 +1111,10 @@
       if (has("allergies")) pdfList(p, "Allergies", d.allergies.current,
         function (a) { return a.name + (a.reaction ? " (reaction: " + a.reaction + ")" : "") + (a.high ? " - high risk" : ""); },
         d.allergies.ok ? "No known allergies recorded." : "Allergies could not be loaded.");
-      if (has("medications")) pdfList(p, "Current medications", d.medications.current,
+      if (has("medications")) pdfList(p, app.deceased ? "Medications as last recorded" : "Current medications", d.medications.current,
         function (m) { return m.name + (m.dose ? " - " + m.dose : "") + (m.status === "on-hold" ? " (on hold)" : ""); },
         d.medications.ok ? "No current medications recorded." : "Medications could not be loaded.");
-      if (has("conditions")) pdfList(p, "Active conditions", d.conditions.current,
+      if (has("conditions")) pdfList(p, app.deceased ? "Conditions as last recorded" : "Active conditions", d.conditions.current,
         function (c) { return c.name + (c.date ? " - since " + fmtDate(c.date) : ""); },
         d.conditions.ok ? "No active conditions recorded." : "Conditions could not be loaded.");
       if (has("immunizations")) pdfList(p, "Vaccines", d.immunizations.items,
