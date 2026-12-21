@@ -502,7 +502,7 @@
     // Follows the server's "next" links so all pages are loaded (about 3 requests).
     async function loadSandboxPatients() {
       try {
-        var cached = sessionStorage.getItem("carrycare-sandbox-patients");
+        var cached = sessionStorage.getItem("carrycare-sandbox-patients-v2");
         if (cached) return JSON.parse(cached);
       } catch (e) { /* storage unavailable */ }
       var url = SANDBOX_FHIR + "/Patient?_tag=" + enc(SYNTHEA_TAG) + "&_count=250&_sort=family&_elements=name,gender,birthDate,deceasedBoolean,deceasedDateTime";
@@ -513,10 +513,10 @@
         var bundle = await res.json();
         (bundle.entry || []).forEach(function (e) { if (e.resource && SAFE_PATIENT_ID.test(String(e.resource.id || ""))) list.push(toChoice(e.resource)); });
         var next = (bundle.link || []).filter(function (l) { return l.relation === "next"; })[0];
-        url = next && /^https:\/\/r4\.smarthealthit\.org\//.test(next.url) ? next.url : null;
+        url = next && /^https:\/\/r4\.smarthealthit\.org([\/?]|$)/.test(next.url) ? next.url : null;   // next links look like https://r4.smarthealthit.org?_getpages=…
       }
       list.sort(function (a, b) { return a.label.localeCompare(b.label); });
-      try { sessionStorage.setItem("carrycare-sandbox-patients", JSON.stringify(list)); } catch (e) { /* too big or blocked */ }
+      try { sessionStorage.setItem("carrycare-sandbox-patients-v2", JSON.stringify(list)); } catch (e) { /* too big or blocked */ }
       return list;
     }
 
