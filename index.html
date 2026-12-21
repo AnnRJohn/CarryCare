@@ -107,6 +107,10 @@
     .countdown.ended { color: var(--danger); }
     .intake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .75rem 1rem; }
     .intake-grid .full { grid-column: 1 / -1; }
+    .intake-actions { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; margin-top: 1rem; }
+    .intake-actions .hint { margin: 0; }
+    .save-note.ok { color: var(--ok); background: var(--ok-soft); border: 1px solid var(--ok); border-radius: 9px; padding: .35rem .7rem; font-weight: 600; font-size: .95rem; }
+    .save-note.warn { color: var(--danger); font-weight: 600; font-size: .95rem; }
     .intake-grid textarea { min-height: 4.5rem; }
     .intake-grid input { width: 100%; }
     .field-row .field { flex: 1 1 12rem; }
@@ -261,7 +265,10 @@
             <textarea id="intake-questions" rows="3" placeholder="For example: Is my blood pressure medication still right for me?"></textarea>
           </div>
         </div>
-        <p class="hint" id="intake-saved" aria-live="polite"></p>
+        <div class="intake-actions">
+          <button class="btn btn-primary" type="button" id="intake-save">Save check-in details</button>
+          <p class="hint save-note" id="intake-saved" role="status" aria-live="polite"></p>
+        </div>
       </section>
 
       <section class="card" id="share-section" aria-labelledby="share-title">
@@ -957,18 +964,42 @@
     }
     function intakeHasContent(intake) { return INTAKE_FIELDS.some(function (f) { return !!intake[f.key]; }); }
 
+    // Saves the check-in form to this browser. Returns false if the browser
+    // blocks storage (for example, some private-browsing modes).
+    function saveIntake(pid) {
+      try { localStorage.setItem(intakeKey(pid), JSON.stringify(readIntake())); return true; }
+      catch (e) { return false; }
+    }
+
     function setupIntake(pid) {
       var saved = {};
       try { saved = JSON.parse(localStorage.getItem(intakeKey(pid)) || "{}") || {}; } catch (e) { saved = {}; }
-      var timer;
+      var note = $("intake-saved"), timer;
       INTAKE_FIELDS.forEach(function (f) {
         var input = $(f.id);
         if (typeof saved[f.key] === "string") input.value = saved[f.key];
+        // Typing still saves automatically, so nothing is lost if Save isn't pressed.
         input.addEventListener("input", function () {
-          try { localStorage.setItem(intakeKey(pid), JSON.stringify(readIntake())); } catch (e) { /* storage unavailable */ }
+          saveIntake(pid);
           clearTimeout(timer);
-          timer = setTimeout(function () { $("intake-saved").textContent = "Saved in this browser."; }, 700);
+          note.className = "hint save-note";
+          timer = setTimeout(function () { note.textContent = "Changes saved automatically in this browser. Press Save to confirm."; }, 700);
         });
+      });
+      if (intakeHasContent(readIntake())) note.textContent = "Your check-in details saved in this browser have been loaded.";
+
+      // Save button: saves now and shows a clear, timed confirmation
+      // (a word and a tick, not only a colour).
+      $("intake-save").addEventListener("click", function () {
+        clearTimeout(timer);
+        var time = new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        if (saveIntake(pid)) {
+          note.className = "hint save-note ok";
+          note.textContent = "✓ Saved in this browser at " + time + ". Only you can see it until you share it in a QR code.";
+        } else {
+          note.className = "hint save-note warn";
+          note.textContent = "Couldn't save: this browser is blocking storage. Your details will still be sent if you create a QR code now.";
+        }
       });
     }
 
