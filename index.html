@@ -7,6 +7,7 @@
   <meta name="description" content="CarryCare helps patients prepare for a visit with a new doctor and share only the health information they choose by QR code.">
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"></script>
   <script src="demo-patients.js"></script>
   <style>
     :root {
@@ -101,7 +102,14 @@
     .share-result { margin-top: 1rem; display: grid; gap: .75rem; }
     .link-row { display: flex; gap: .5rem; flex-wrap: wrap; }
     .link-row input { flex: 1 1 16rem; min-width: 0; }
-    #qr img, #qr canvas { background: #fff; padding: 10px; border-radius: 10px; }
+    #qr img, #qr canvas { background: #fff; padding: 12px; border-radius: 10px; max-width: 100%; height: auto; }
+    .countdown { font-size: 1.1rem; font-weight: 700; margin: 0; }
+    .countdown.ended { color: var(--danger); }
+    .intake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .75rem 1rem; }
+    .intake-grid .full { grid-column: 1 / -1; }
+    .intake-grid textarea { min-height: 4.5rem; }
+    .intake-grid input { width: 100%; }
+    .field-row .field { flex: 1 1 12rem; }
     .status-region:empty { display: none; }
     .disclaimer { margin-top: 1.5rem; font-size: .9rem; color: var(--muted); }
     .card-only, .print-only { display: none; }
@@ -140,7 +148,8 @@
     <div class="topbar-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true">CC</span><span>CarryCare</span></div>
       <div class="actions" id="signed-in-actions" hidden>
-        <button class="btn" type="button" id="print-btn">Print summary</button>
+        <button class="btn btn-primary" type="button" id="checkin-btn">Check in now</button>
+        <button class="btn" type="button" id="pdf-btn">Download PDF</button>
         <button class="btn" type="button" id="card-btn">Print emergency card</button>
         <a class="btn" href="./" id="sign-out">Sign out</a>
       </div>
@@ -218,43 +227,67 @@
         <p>Phone: <span class="write-line"></span></p>
       </section>
 
-      <section class="card not-card" id="questions-section" aria-labelledby="questions-title">
-        <h2 id="questions-title">Questions for my doctor</h2>
-        <label for="questions" class="no-print">Write anything you want to ask at your visit</label>
-        <p class="hint no-print" id="questions-hint">Saved only in this browser. It is never sent to your health record and it is removed when you sign out.</p>
-        <textarea id="questions" class="no-print" aria-describedby="questions-hint" placeholder="For example: Is my blood pressure medication still right for me?"></textarea>
-        <div class="print-only" id="questions-print"></div>
+      <!-- Digital check-in: replaces the paper intake form on the clipboard -->
+      <section class="card not-card no-print" id="intake-section" aria-labelledby="intake-title">
+        <h2 id="intake-title">My check-in details</h2>
+        <p class="hint" id="intake-hint">This replaces the paper intake form. It's saved only in this browser, sent only when you include it in a QR code, and removed when you sign out.</p>
+        <div class="intake-grid">
+          <div class="field full">
+            <label for="intake-reason">Reason for visit</label>
+            <input id="intake-reason" type="text" autocomplete="off" placeholder="For example: Follow-up for blood pressure">
+          </div>
+          <div class="field full">
+            <label for="intake-symptoms">Symptoms and how long you've had them</label>
+            <textarea id="intake-symptoms" rows="3"></textarea>
+          </div>
+          <div class="field">
+            <label for="intake-meds">Medicines or supplements you take that aren't listed above</label>
+            <textarea id="intake-meds" rows="3"></textarea>
+          </div>
+          <div class="field">
+            <label for="intake-allergies">New allergies or reactions</label>
+            <textarea id="intake-allergies" rows="3"></textarea>
+          </div>
+          <fieldset class="full">
+            <legend>Insurance <span class="hint">(as printed on your card)</span></legend>
+            <div class="field-row">
+              <div class="field"><label for="intake-plan">Plan name</label><input id="intake-plan" type="text" autocomplete="off"></div>
+              <div class="field"><label for="intake-member">Member ID</label><input id="intake-member" type="text" autocomplete="off" spellcheck="false"></div>
+              <div class="field"><label for="intake-group">Group number</label><input id="intake-group" type="text" autocomplete="off" spellcheck="false"></div>
+            </div>
+          </fieldset>
+          <div class="field full">
+            <label for="intake-questions">Questions for my doctor</label>
+            <textarea id="intake-questions" rows="3" placeholder="For example: Is my blood pressure medication still right for me?"></textarea>
+          </div>
+        </div>
+        <p class="hint" id="intake-saved" aria-live="polite"></p>
       </section>
 
       <section class="card" id="share-section" aria-labelledby="share-title">
-        <h2 id="share-title">Share with a doctor</h2>
+        <h2 id="share-title">Check in with a QR code</h2>
         <div id="share-controls" class="no-print">
-          <p class="muted small">Creates an encrypted SMART Health Link and QR code. The encrypted file is hosted on a public demo server, so use sandbox data only.</p>
+          <p class="muted small">No clipboard, no paper forms. Your QR code is a SMART Health Link, the approach used by the CMS "Kill the Clipboard" initiative: an encrypted, expiring pointer to your summary. The clinic scans it and your summary goes into their system. The encrypted file is hosted on a public demo server, so use sandbox data only.</p>
           <fieldset>
             <legend>1. Choose what to share</legend>
             <div class="checks" id="share-choices">
               <label><input type="checkbox" name="share" value="allergies" checked> Allergies</label>
               <label><input type="checkbox" name="share" value="medications" checked> Medications</label>
               <label><input type="checkbox" name="share" value="conditions" checked> Conditions</label>
-              <label><input type="checkbox" name="share" value="immunizations"> Vaccines</label>
+              <label><input type="checkbox" name="share" value="immunizations" checked> Vaccines</label>
               <label><input type="checkbox" name="share" value="results" checked> Recent results</label>
+              <label><input type="checkbox" name="share" value="intake" checked> My check-in details</label>
             </div>
           </fieldset>
           <fieldset>
-            <legend>2. Protect the link</legend>
-            <div class="field-row">
-              <div class="field">
-                <label for="share-expiry">Link expires after</label>
-                <select id="share-expiry">
-                  <option value="3600">1 hour</option>
-                  <option value="86400" selected>24 hours</option>
-                  <option value="604800">7 days</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="share-passcode">Passcode <span class="hint">(optional, at least 4 characters)</span></label>
-                <input id="share-passcode" type="text" autocomplete="off" spellcheck="false" inputmode="text">
-              </div>
+            <legend>2. How will you share it?</legend>
+            <div class="field">
+              <label for="share-expiry">The link stops working after</label>
+              <select id="share-expiry" style="max-width: 32rem;">
+                <option value="900" selected>15 minutes: I'm showing it at the front desk</option>
+                <option value="172800">48 hours: I'm sending it before my visit</option>
+                <option value="604800">7 days: ongoing care</option>
+              </select>
             </div>
           </fieldset>
           <p><button class="btn btn-primary" type="button" id="share-btn">3. Create QR code</button></p>
@@ -263,16 +296,18 @@
         </div>
         <div class="share-result" id="share-result" hidden>
           <p id="share-summary"></p>
+          <p class="countdown" id="share-countdown"></p>
+          <div id="qr" role="img" aria-label="QR code for checking in with your health summary"></div>
           <div class="link-row no-print">
-            <label for="share-link" class="sr-label" style="position:absolute;left:-9999px;">Health link</label>
+            <label for="share-link" style="position:absolute;left:-9999px;">Check-in link</label>
             <input id="share-link" type="text" readonly>
-            <button class="btn" type="button" id="copy-btn">Copy link</button>
+            <button class="btn" type="button" id="copy-btn">Copy link for online check-in</button>
           </div>
-          <div id="qr" role="img" aria-label="QR code for the shared health summary"></div>
+          <p class="no-print"><button class="btn" type="button" id="stop-btn">Stop sharing now</button></p>
         </div>
       </section>
 
-      <p class="disclaimer">This summary is for preparing questions for your doctor. It does not replace medical advice. CarryCare shows what is in your record and does not check for drug interactions.</p>
+      <p class="disclaimer">This summary helps you check in and prepare for your visit. It does not replace medical advice. CarryCare shows what is in your record and does not check for drug interactions. This demo does not verify your identity; a real Kill the Clipboard app verifies it with a high-assurance credential before sharing.</p>
     </div>
   </main>
 
@@ -467,7 +502,7 @@
       renderConditions(app.data.conditions);
       renderMedications(app.data.medications);
       renderImmunizations(app.data.immunizations);
-      setupQuestions(pid);
+      setupIntake(pid);
 
       setStatus("Your health summary is ready.");
       if (app.sessionExpired) showSessionEnded();
@@ -899,27 +934,142 @@
       if (older) body.appendChild(older);
     }
 
-    // Questions box: saved in this browser's localStorage only, keyed by patient,
-    // and copied into a print-only block so it appears on the printout.
-    function questionsKey(pid) { return "carrycare-questions-" + pid; }
-    function setupQuestions(pid) {
-      var box = $("questions"), mirror = $("questions-print");
-      try { box.value = localStorage.getItem(questionsKey(pid)) || ""; } catch (e) { /* storage unavailable */ }
-      var sync = function () {
-        clear(mirror);
-        var lines = box.value.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
-        if (!lines.length) { mirror.appendChild(el("p", { className: "muted", text: "No questions written." })); return; }
-        mirror.appendChild(itemList(lines, function (l) { return [l]; }));
-      };
-      sync();
-      box.addEventListener("input", function () {
-        try { localStorage.setItem(questionsKey(pid), box.value); } catch (e) { /* storage unavailable */ }
-        sync();
+    // ------------------------------------------------------------------
+    // Digital check-in form: replaces the paper intake form on the clipboard.
+    // Saved in this browser's localStorage only (keyed by patient), sent only
+    // when the patient includes it in a QR code, removed on sign-out.
+    // ------------------------------------------------------------------
+    var INTAKE_FIELDS = [
+      { id: "intake-reason",    key: "reason",    label: "Reason for visit" },
+      { id: "intake-symptoms",  key: "symptoms",  label: "Symptoms and how long" },
+      { id: "intake-meds",      key: "meds",      label: "Medicines or supplements not listed in my record" },
+      { id: "intake-allergies", key: "allergies", label: "New allergies or reactions" },
+      { id: "intake-plan",      key: "plan",      label: "Insurance plan" },
+      { id: "intake-member",    key: "member",    label: "Insurance member ID" },
+      { id: "intake-group",     key: "group",     label: "Insurance group number" },
+      { id: "intake-questions", key: "questions", label: "Questions for my doctor" }
+    ];
+    function intakeKey(pid) { return "carrycare-intake-" + pid; }
+    function readIntake() {
+      var out = {};
+      INTAKE_FIELDS.forEach(function (f) { out[f.key] = $(f.id).value.trim(); });
+      return out;
+    }
+    function intakeHasContent(intake) { return INTAKE_FIELDS.some(function (f) { return !!intake[f.key]; }); }
+
+    function setupIntake(pid) {
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem(intakeKey(pid)) || "{}") || {}; } catch (e) { saved = {}; }
+      var timer;
+      INTAKE_FIELDS.forEach(function (f) {
+        var input = $(f.id);
+        if (typeof saved[f.key] === "string") input.value = saved[f.key];
+        input.addEventListener("input", function () {
+          try { localStorage.setItem(intakeKey(pid), JSON.stringify(readIntake())); } catch (e) { /* storage unavailable */ }
+          clearTimeout(timer);
+          timer = setTimeout(function () { $("intake-saved").textContent = "Saved in this browser."; }, 700);
+        });
       });
     }
 
     // ------------------------------------------------------------------
-    // Printing
+    // PDFs. The CMS spec carries a readable PDF next to the FHIR data, so
+    // clinics whose systems can't read FHIR still get a usable copy.
+    // ------------------------------------------------------------------
+
+    // The built-in PDF fonts only cover Latin-1, so swap other characters.
+    function pdfText(s) {
+      return String(s == null ? "" : s)
+        .replace(/[↑↓]\s*/g, "").replace(/[–—]/g, "-").replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+        .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, "?");
+    }
+
+    function newPdf() {
+      var JsPDF = window.jspdf && window.jspdf.jsPDF;
+      if (!JsPDF) throw new Error("The PDF tool didn't load. Check your connection and try again.");
+      var doc = new JsPDF({ unit: "pt", format: "letter" });
+      var margin = 54, width = doc.internal.pageSize.getWidth() - margin * 2, pageH = doc.internal.pageSize.getHeight();
+      var y = margin;
+      function ensure(h) { if (y + h > pageH - margin) { doc.addPage(); y = margin; } }
+      return {
+        doc: doc,
+        heading: function (text, size) {
+          size = size || 13; ensure(size + 12);
+          doc.setFont("helvetica", "bold"); doc.setFontSize(size);
+          doc.text(pdfText(text), margin, y); y += size + 6;
+        },
+        line: function (text, opts) {
+          opts = opts || {};
+          doc.setFont("helvetica", opts.bold ? "bold" : "normal"); doc.setFontSize(opts.size || 10.5);
+          doc.splitTextToSize(pdfText(text), width).forEach(function (l) { ensure(14); doc.text(l, margin, y); y += 14; });
+        },
+        gap: function (h) { y += h || 8; }
+      };
+    }
+
+    function pdfHeader(p, title) {
+      var pt = app.patient, age = formatAge(pt.birthDate);
+      p.heading(title, 16);
+      p.line((formatName(pt) || "Name not recorded") + "  |  " + (pt.gender || "gender not recorded") +
+        "  |  Born " + (fmtDate(pt.birthDate) || "not recorded") + (age ? " (" + age + ")" : ""), { bold: true });
+      p.line("Prepared " + new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) +
+        " with " + APP_NAME + ". Shared by the patient. Synthetic sandbox data, not for clinical use.", { size: 9 });
+      p.gap(6);
+    }
+
+    function pdfList(p, title, items, describe, emptyText) {
+      p.heading(title);
+      if (!items.length) p.line(emptyText);
+      items.forEach(function (i) { p.line("-  " + describe(i)); });
+      p.gap();
+    }
+
+    function pdfIntake(p, intake) {
+      INTAKE_FIELDS.forEach(function (f) { p.heading(f.label, 11); p.line(intake[f.key] || "Not provided"); p.gap(4); });
+    }
+
+    // Readable PDF of the chosen record sections (CMS "FHIR-rendered PDF", LOINC 60591-5).
+    // Pass intake to add the check-in details at the end (used for Download PDF).
+    function buildSummaryPdf(chosen, intake) {
+      var d = app.data, p = newPdf(), has = function (k) { return chosen.indexOf(k) >= 0; };
+      pdfHeader(p, "Health summary");
+      if (has("allergies")) pdfList(p, "Allergies", d.allergies.current,
+        function (a) { return a.name + (a.reaction ? " (reaction: " + a.reaction + ")" : "") + (a.high ? " - high risk" : ""); },
+        d.allergies.ok ? "No known allergies recorded." : "Allergies could not be loaded.");
+      if (has("medications")) pdfList(p, "Current medications", d.medications.current,
+        function (m) { return m.name + (m.dose ? " - " + m.dose : "") + (m.status === "on-hold" ? " (on hold)" : ""); },
+        d.medications.ok ? "No current medications recorded." : "Medications could not be loaded.");
+      if (has("conditions")) pdfList(p, "Active conditions", d.conditions.current,
+        function (c) { return c.name + (c.date ? " - since " + fmtDate(c.date) : ""); },
+        d.conditions.ok ? "No active conditions recorded." : "Conditions could not be loaded.");
+      if (has("immunizations")) pdfList(p, "Vaccines", d.immunizations.items,
+        function (i) { return i.name + (i.date ? " - " + fmtDate(i.date) : ""); },
+        d.immunizations.ok ? "No vaccines recorded." : "Vaccines could not be loaded.");
+      if (has("results")) pdfList(p, "Recent results (latest per test)", d.results.rows,
+        function (r) { return r.name + ": " + r.value.text + (r.flag ? " [" + r.flag.label + "]" : "") + (r.date ? " - " + fmtDate(r.date) : "") + (r.range ? " (normal: " + r.range + ")" : ""); },
+        d.results.ok ? "No recent results recorded." : "Results could not be loaded.");
+      if (intake && intakeHasContent(intake)) { p.gap(6); p.heading("My check-in details", 14); pdfIntake(p, intake); }
+      return p.doc;
+    }
+
+    // Patient-written check-in note (CMS "Patient Story PDF", LOINC 51855-5).
+    function buildIntakePdf(intake) {
+      var p = newPdf();
+      pdfHeader(p, "Patient check-in details");
+      p.line("Written by the patient in place of a paper intake form.", { size: 9 }); p.gap();
+      pdfIntake(p, intake);
+      return p.doc;
+    }
+
+    function pdfBase64(doc) { return doc.output("datauristring").split(",").pop(); }
+
+    $("pdf-btn").addEventListener("click", function () {
+      try { buildSummaryPdf(SECTION_ORDER, readIntake()).save("CarryCare summary.pdf"); }
+      catch (error) { setStatus(plainError(error)); }
+    });
+
+    // ------------------------------------------------------------------
+    // Printing (emergency card only; everything else stays digital)
     // ------------------------------------------------------------------
     var openedForPrint = [];
     window.addEventListener("beforeprint", function () {
@@ -934,42 +1084,40 @@
       openedForPrint = [];
       document.body.classList.remove("print-card");
     });
-
-    $("print-btn").addEventListener("click", function () { window.print(); });
     $("card-btn").addEventListener("click", function () {
       document.body.classList.add("print-card");
       window.print();
     });
 
-    // Sign out: forget the SMART session and the saved questions, then go back to the start page.
+    // Sign out: stop any active QR link, forget the SMART session and the saved
+    // check-in details, then go back to the start page.
     $("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
+      if (app.activeLink) revokeLink(app.activeLink, true);
       try {
-        if (app.client && app.client.patient.id) localStorage.removeItem(questionsKey(app.client.patient.id));
+        if (app.client && app.client.patient.id) {
+          localStorage.removeItem(intakeKey(app.client.patient.id));
+          localStorage.removeItem("carrycare-questions-" + app.client.patient.id);   // older versions
+        }
       } catch (e) { /* storage unavailable */ }
       sessionStorage.clear();
-      location.href = "./";
+      setTimeout(function () { location.href = "./"; }, app.activeLink ? 300 : 0);
     });
 
     // ------------------------------------------------------------------
-    // Sharing: SMART Health Link with an International Patient Summary
-    // Spec: https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
+    // Sharing for check-in: SMART Health Link carrying a CMS "PatientSharedBundle".
+    // Kill the Clipboard spec: https://ktc-spec.github.io/
+    // SMART Health Links: https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
     // ------------------------------------------------------------------
-    var SECTION_INFO = {
-      conditions:    { title: "Problems", loinc: "11450-4", label: "Conditions" },
-      allergies:     { title: "Allergies and intolerances", loinc: "48765-2", label: "Allergies" },
-      medications:   { title: "Medications", loinc: "10160-0", label: "Medications" },
-      immunizations: { title: "Immunizations", loinc: "11369-6", label: "Vaccines" },
-      results:       { title: "Results", loinc: "30954-2", label: "Recent results" }
-    };
-    var SECTION_ORDER = ["conditions", "allergies", "medications", "immunizations", "results"];
+    var SECTION_ORDER = ["allergies", "medications", "conditions", "immunizations", "results"];
+    var SECTION_LABELS = { allergies: "Allergies", medications: "Medications", conditions: "Conditions", immunizations: "Vaccines", results: "Recent results", intake: "your check-in details" };
 
     function chosenSections() {
       return Array.prototype.slice.call(document.querySelectorAll('input[name="share"]:checked')).map(function (i) { return i.value; });
     }
 
-    // Picks the resources for each chosen section: only current items and the
-    // latest result per test, so the shared summary stays short and relevant.
+    // Picks the FHIR resources for each chosen section: only current items and the
+    // latest result per test, so the clinic gets a short, relevant summary.
     function resourcesFor(key) {
       var d = app.data;
       if (key === "conditions") return d.conditions.current.map(function (c) { return c.resource; });
@@ -982,50 +1130,53 @@
 
     function uuid() { return crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, function (c) { return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16); }); }
 
-    // Builds a FHIR document Bundle shaped like an International Patient Summary.
-    // Sections the patient did not choose are marked "withheld".
-    function buildIpsBundle(chosen) {
+    // CMS PatientSharedDocumentReference: a PDF the patient chose to share.
+    function sharedDocument(patientUrl, loinc, display, title, base64) {
+      return {
+        resourceType: "DocumentReference",
+        meta: { security: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue", code: "PATAST", display: "patient asserted" }] },
+        status: "current",
+        type: { coding: [{ system: "http://loinc.org", code: loinc, display: display }] },
+        category: [{ coding: [{ system: "https://cms.gov/fhir/CodeSystem/patient-shared-category", code: "patient-shared", display: "Patient-Shared" }] }],
+        subject: { reference: patientUrl },
+        author: [{ reference: patientUrl }],
+        date: new Date().toISOString(),
+        description: title,
+        content: [{ attachment: { contentType: "application/pdf", data: base64, title: title + ".pdf" } }]
+      };
+    }
+
+    // Builds the CMS PatientSharedBundle: a "collection" Bundle with the Patient,
+    // the chosen US Core resources from the record, a readable PDF of them, and
+    // (if chosen and filled in) the patient's check-in note as a second PDF.
+    function buildSharedBundle(chosen) {
       var patientUrl = "urn:uuid:" + uuid();
       var entries = [{ fullUrl: patientUrl, resource: JSON.parse(JSON.stringify(app.patient)) }];
-      var sections = SECTION_ORDER.map(function (key) {
-        var info = SECTION_INFO[key];
-        var section = { title: info.title, code: { coding: [{ system: "http://loinc.org", code: info.loinc, display: info.title }] } };
-        if (chosen.indexOf(key) < 0) {
-          section.emptyReason = { coding: [{ system: "http://terminology.hl7.org/CodeSystem/list-empty-reason", code: "withheld", display: "Information Withheld" }] };
-          return section;
-        }
-        var refs = resourcesFor(key).map(function (resource) {
+      var dataKeys = chosen.filter(function (k) { return k !== "intake"; });
+      dataKeys.forEach(function (key) {
+        resourcesFor(key).forEach(function (resource) {
           var copy = JSON.parse(JSON.stringify(resource));
           // fhirclient put the full Medication inside medicationReference; turn it back into a code.
           if (copy.medicationReference && copy.medicationReference.resourceType === "Medication") {
             copy.medicationCodeableConcept = copy.medicationReference.code || { text: medicationName(resource) };
             delete copy.medicationReference;
           }
-          var fullUrl = "urn:uuid:" + uuid();
-          entries.push({ fullUrl: fullUrl, resource: copy });
-          return { reference: fullUrl };
+          entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: copy });
         });
-        if (refs.length) section.entry = refs;
-        else section.emptyReason = { coding: [{ system: "http://terminology.hl7.org/CodeSystem/list-empty-reason", code: "nilknown", display: "Nil Known" }] };
-        return section;
       });
-
-      var now = new Date().toISOString();
-      var composition = {
-        resourceType: "Composition",
-        status: "final",
-        type: { coding: [{ system: "http://loinc.org", code: "60591-5", display: "Patient summary Document" }] },
-        subject: { reference: patientUrl },
-        date: now,
-        author: [{ display: APP_NAME + " (shared by the patient)" }],
-        title: "Patient summary shared from " + APP_NAME,
-        section: sections
-      };
-      entries.unshift({ fullUrl: "urn:uuid:" + uuid(), resource: composition });
-
-      var json = JSON.stringify({ resourceType: "Bundle", identifier: { system: "urn:ietf:rfc:3986", value: "urn:uuid:" + uuid() }, type: "document", timestamp: now, entry: entries });
+      if (dataKeys.length) {
+        entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "60591-5", "Patient summary Document",
+          "Health summary from " + APP_NAME, pdfBase64(buildSummaryPdf(dataKeys))) });
+      }
+      var intake = readIntake();
+      var noteIncluded = chosen.indexOf("intake") >= 0 && intakeHasContent(intake);
+      if (noteIncluded) {
+        entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "51855-5", "Patient Note",
+          "Check-in details from the patient", pdfBase64(buildIntakePdf(intake))) });
+      }
+      var json = JSON.stringify({ resourceType: "Bundle", type: "collection", timestamp: new Date().toISOString(), entry: entries });
       // Point references to the patient at the Patient entry inside this bundle.
-      return json.split('"Patient/' + app.patient.id + '"').join('"' + patientUrl + '"');
+      return { json: json.split('"Patient/' + app.patient.id + '"').join('"' + patientUrl + '"'), noteIncluded: noteIncluded };
     }
 
     function base64url(value) {
@@ -1035,33 +1186,33 @@
       return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
     }
 
-    // Encrypts the chosen sections, hosts them on the public SHL demo server
-    // with an expiry (and passcode if given), then shows the link and QR code.
+    // Encrypts the chosen sections, hosts them on the public SHL demo server with
+    // a required expiry, then shows the QR code, a countdown and a stop button.
     async function createHealthLink() {
       var errorBox = $("share-error"), status = $("share-status");
       errorBox.textContent = "";
       var chosen = chosenSections();
-      var passcode = $("share-passcode").value.trim();
-      if (!chosen.length) { errorBox.textContent = "Choose at least one section to share."; return; }
-      if (passcode && passcode.length < 4) { errorBox.textContent = "Use a passcode of at least 4 characters, or leave it empty."; $("share-passcode").focus(); return; }
+      if (!chosen.length) { errorBox.textContent = "Choose at least one thing to share."; return; }
+      if (chosen.length === 1 && chosen[0] === "intake" && !intakeHasContent(readIntake())) {
+        errorBox.textContent = "Your check-in details are empty. Fill them in above, or choose part of your record to share.";
+        return;
+      }
       if (app.sharing) return;
       app.sharing = true;
       $("share-btn").setAttribute("aria-busy", "true");
 
       try {
-        status.textContent = "Encrypting your summary…";
+        status.textContent = "Preparing your summary…";
+        var built = buildSharedBundle(chosen);
         var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
         var keyBytes = crypto.getRandomValues(new Uint8Array(32));
-        var token = await new jose.CompactEncrypt(new TextEncoder().encode(buildIpsBundle(chosen)))
+        var token = await new jose.CompactEncrypt(new TextEncoder().encode(built.json))
           .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
           .encrypt(keyBytes);
 
         var exp = Math.floor(Date.now() / 1000) + Number($("share-expiry").value);
-        var config = { exp: exp };
-        if (passcode) config.passcode = passcode;
-
         status.textContent = "Hosting the encrypted file…";
-        var created = await fetch(SHL_API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(config) });
+        var created = await fetch(SHL_API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ exp: exp }) });
         if (!created.ok) throw new Error("The demo sharing server could not create a link (" + created.status + "). Please try again later.");
         var shl = await created.json();
         var uploaded = await fetch(SHL_API + "/" + enc(shl.id) + "/file", {
@@ -1071,11 +1222,16 @@
         });
         if (!uploaded.ok) throw new Error("The demo sharing server could not store your summary (" + uploaded.status + ").");
 
+        if (app.activeLink) revokeLink(app.activeLink, true);   // only one active QR at a time
+        app.activeLink = { id: shl.id, token: shl.managementToken, exp: exp };
+
+        // No passcode, as the Kill the Clipboard spec requires. The spec asks for the
+        // "U" (direct file) flag; this public demo server supports only the standard
+        // manifest flow, which the CMS reference scanner also reads.
         var payload = { url: SHL_API + "/" + shl.id, key: base64url(keyBytes), exp: exp, label: "Health summary from " + APP_NAME };
-        if (passcode) payload.flag = "P";
         var viewerLink = SHL_VIEWER + "shlink:/" + base64url(JSON.stringify(payload));
 
-        showShareResult(viewerLink, chosen, exp, !!passcode);
+        showShareResult(viewerLink, chosen, built.noteIncluded, exp);
         status.textContent = "Your QR code is ready.";
       } catch (error) {
         status.textContent = "";
@@ -1086,25 +1242,87 @@
       }
     }
 
-    function showShareResult(link, chosen, exp, hasPasscode) {
+    var countdownTimer = null;
+
+    function showShareResult(link, chosen, noteIncluded, exp) {
       $("share-result").hidden = false;
       $("share-section").classList.add("has-qr");
       $("share-link").value = link;
-      var labels = chosen.map(function (k) { return SECTION_INFO[k].label; }).join(", ");
-      var expires = new Date(exp * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-      $("share-summary").textContent = "Shared: " + labels + ". Link expires " + expires + ". " +
-        (hasPasscode ? "The viewer will need your passcode." : "No passcode: anyone with this link can view it until it expires.");
+      $("share-link").parentNode.hidden = false;
+      $("stop-btn").hidden = false;
+      var labels = chosen.filter(function (k) { return k !== "intake" || noteIncluded; }).map(function (k) { return SECTION_LABELS[k]; });
+      $("share-summary").textContent = "Sharing: " + labels.join(", ") + ". Show this code at the front desk, or copy the link into the clinic's online check-in. Anyone who has the code or link can open it until it expires.";
       var holder = clear($("qr"));
-      new QRCode(holder, { text: link, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.L });
+      holder.hidden = false;
+      new QRCode(holder, { text: link, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.L });
+      startCountdown(exp);
     }
 
+    function startCountdown(exp) {
+      clearInterval(countdownTimer);
+      var box = $("share-countdown");
+      box.className = "countdown";
+      var tick = function () {
+        var left = exp * 1000 - Date.now();
+        if (left <= 0) { endShare("This QR code has expired. Create a new one when you need it."); return; }
+        if (left > 3600 * 1000) {
+          box.textContent = "Works until " + new Date(exp * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+        } else {
+          var m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
+          box.textContent = "Expires in " + m + ":" + (s < 10 ? "0" : "") + s;
+        }
+      };
+      tick();
+      countdownTimer = setInterval(tick, 1000);
+    }
+
+    // Hides the QR and link and explains why (expired or stopped).
+    function endShare(message) {
+      clearInterval(countdownTimer);
+      app.activeLink = null;
+      clear($("qr")).hidden = true;
+      $("share-link").value = "";
+      $("share-link").parentNode.hidden = true;
+      $("stop-btn").hidden = true;
+      $("share-section").classList.remove("has-qr");
+      var box = $("share-countdown");
+      box.className = "countdown ended";
+      box.textContent = message;
+      $("share-status").textContent = message;
+    }
+
+    // Deactivates a link on the demo server (DELETE with its management token),
+    // so the QR code stops working straight away.
+    function revokeLink(link, quiet) {
+      return fetch(SHL_API + "/" + enc(link.id), { method: "DELETE", headers: { authorization: "Bearer " + link.token }, keepalive: true })
+        .then(function (res) { if (!res.ok && !quiet) throw new Error("status " + res.status); })
+        .catch(function (error) { if (!quiet) throw error; });
+    }
+
+    $("stop-btn").addEventListener("click", function () {
+      if (!app.activeLink) return;
+      var link = app.activeLink;
+      revokeLink(link, false).then(function () {
+        endShare("Sharing stopped. This QR code no longer works.");
+      }, function () {
+        $("share-error").textContent = "Couldn't reach the sharing server to stop the link. It will still stop working when it expires.";
+      });
+    });
+
     $("share-btn").addEventListener("click", createHealthLink);
-    $("share-passcode").addEventListener("input", function () { $("share-error").textContent = ""; });
     document.querySelectorAll('input[name="share"]').forEach(function (i) { i.addEventListener("change", function () { $("share-error").textContent = ""; }); });
+
+    // "Check in now": share everything for 15 minutes and show the QR straight away.
+    $("checkin-btn").addEventListener("click", function () {
+      document.querySelectorAll('input[name="share"]').forEach(function (i) { i.checked = true; });
+      $("share-expiry").value = "900";
+      $("share-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      createHealthLink();
+    });
 
     $("copy-btn").addEventListener("click", function () {
       var input = $("share-link");
-      var done = function () { $("share-status").textContent = "Link copied."; };
+      var done = function () { $("share-status").textContent = "Link copied. Paste it into the clinic's online check-in."; };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(input.value).then(done, function () { input.select(); });
       } else { input.select(); }

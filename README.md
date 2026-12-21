@@ -2,7 +2,9 @@
 
 **Carry your health summary to any doctor.**
 
-> CarryCare helps patients prepare for a visit with a new doctor by summarizing their allergies, conditions, medications, vaccines and recent results in one clear view, and letting them share only what they choose by QR code.
+> CarryCare helps patients check in at any clinic without a clipboard: it brings their allergies, conditions, medications, vaccines and recent results together with a digital check-in form, and shares only what they choose through an expiring QR code that the clinic scans straight into its system.
+
+CarryCare follows the CMS **Kill the Clipboard** approach: the patient shows a QR code (a SMART Health Link), the clinic scans it, and the patient's history, medications, allergies and check-in details arrive as FHIR data plus a readable PDF. No paper intake forms.
 
 CarryCare is a patient-facing SMART on FHIR web app. It runs as static files on GitHub Pages: no backend, no build step, no framework.
 
@@ -12,7 +14,7 @@ CarryCare is a patient-facing SMART on FHIR web app. It runs as static files on 
 
 ## The problem
 
-Every time a patient sees a new doctor, visits urgent care or travels, they're asked the same questions again: *What are you allergic to? What medications do you take? What conditions do you have?* People forget details under pressure, intake forms get copied out by hand, and important information like a severe allergy can be missed.
+Every time a patient sees a new doctor, visits urgent care or travels, they're handed a clipboard and asked the same questions again: *What are you allergic to? What medications do you take? What conditions do you have? What's your insurance?* People forget details under pressure, staff re-type the paper forms by hand, and important information like a severe allergy can be missed. CMS's Kill the Clipboard initiative asks patient apps, clinics and EHRs to replace those forms with secure, patient-controlled data exchange.
 
 ## Who it's for
 
@@ -20,13 +22,32 @@ Every time a patient sees a new doctor, visits urgent care or travels, they're a
 - **People with allergies or chronic conditions** who want an emergency card
 - **Travellers** who need an international summary to show a clinic abroad
 
-## What it does: Prepare → Print → Share
+## What it does: Review → Check in → Done
 
 | Step | Feature |
 |---|---|
-| **Prepare** | One-page summary from the patient's own record: allergy alert at the top, summary counts, latest result per test with High/Low labels and the previous value, active conditions, current medications and vaccines. A private "Questions for my doctor" box. |
-| **Print** | **Print summary** for the visit (includes the questions). **Print emergency card**: patient identity, allergies, conditions, medications, a space for an emergency contact and the QR code if one has been created. |
-| **Share** | The patient chooses which sections to share, sets a link expiry (1 hour, 24 hours or 7 days) and an optional passcode, then gets a QR code. Sections they don't choose are marked "withheld" in the shared document. |
+| **Review** | A one-page summary from the patient's own record: allergy alert at the top, summary counts, latest result per test with High/Low labels and the previous value, active conditions, current medications and vaccines. |
+| **Fill in check-in details (no paper)** | A digital check-in form replaces the clipboard: reason for visit, symptoms, medicines or supplements not in the record, new allergies, insurance (plan, member ID, group number) and questions for the doctor. Saved only in the browser until the patient shares it. |
+| **Check in** | **Check in now** creates a 15-minute QR code with a live countdown for the front desk. Or the patient picks what to share and how long the link lasts: 15 minutes (at the desk), 48 hours (sending ahead for online check-in, with a copy-link button) or 7 days (ongoing care). **Stop sharing now** cancels the link straight away. |
+| **Keep a copy** | **Download PDF** saves the same readable summary the clinic receives. **Print emergency card** (optional) prints allergies, conditions, medications and the QR code for a wallet. |
+
+## How it meets CMS Kill the Clipboard
+
+The shared file follows the draft *Patient-Shared Health Document via SMART Health Links* spec from the CMS Kill the Clipboard work group (https://ktc-spec.github.io/).
+
+| Spec requirement | CarryCare |
+|---|---|
+| SMART Health Link with required `exp` | Yes: every link has an expiry (15 min / 48 h / 7 days, matching the spec's suggestions) |
+| No passcode | Yes: passcodes were removed |
+| Encrypted JWE (`alg: dir`, `enc: A256GCM`, `cty: application/fhir+json`) | Yes, encrypted in the browser with a fresh 32-byte key |
+| `PatientSharedBundle`: Bundle `type: collection`, one Patient plus shared content, no Composition | Yes |
+| US Core Condition, MedicationRequest, AllergyIntolerance, Immunization (required to persist) | Yes, plus Observations (vitals and labs) |
+| `PatientSharedDocumentReference` with a FHIR-rendered PDF (LOINC `60591-5`) | Yes: a readable PDF of every shared section |
+| Patient Story PDF (LOINC `51855-5`) | Yes: the digital check-in form, when the patient includes it |
+| Category `patient-shared`, `PATAST` security tag, subject and author = the Patient | Yes |
+| Patient can revoke the link | Yes: **Stop sharing now** (and sign-out) deactivates the link |
+| Ahead-of-time check-in (pasted link) | Yes: **Copy link for online check-in** |
+| `U` flag (link resolves directly to one file) | **Not yet.** The free public demo server (`api.vaxx.link`) only supports the standard manifest flow, so the link has no flag. The CMS reference scanner (github.com/CMSgov/kill-the-clipboard-qr-code-reader) reads both flows. A production deployment would host the file on a server that supports `U`. |
 
 ## Standards used
 
@@ -34,8 +55,8 @@ Every time a patient sees a new doctor, visits urgent care or travels, they're a
 |---|---|
 | **SMART App Launch (OAuth 2.0)** | Patient standalone launch with read-only `patient/*.read` scopes |
 | **HL7 FHIR R4** | Reads Patient, Condition, AllergyIntolerance, MedicationRequest, Medication, Immunization and Observation |
-| **International Patient Summary (IPS)** | The shared file is a FHIR document Bundle with a Composition (LOINC `60591-5`) and IPS sections |
-| **SMART Health Links** | The summary is encrypted in the browser (JWE, A256GCM) and shared as an `shlink:/` with expiry and an optional passcode (`P` flag) |
+| **CMS Kill the Clipboard (Patient-Shared Health Document)** | The shared file is a `PatientSharedBundle` with US Core resources and `PatientSharedDocumentReference` PDFs |
+| **SMART Health Links** | The summary is encrypted in the browser (JWE, A256GCM) and shared as an `shlink:/` with a required expiry and no passcode |
 | **LOINC / SNOMED CT** | Used to group results (e.g., blood pressure `85354-9` with components `8480-6` / `8462-4`) and to give tests patient-friendly names |
 
 ## Design decisions
@@ -45,7 +66,8 @@ Every time a patient sees a new doctor, visits urgent care or travels, they're a
 - **No invented medical judgement.** High/Low labels appear only when the record has an interpretation or reference range. Trends report direction only ("Up from 131/84"), never "better" or "worse". There's no drug-interaction checking.
 - **Plain language.** Common tests get friendly names (e.g., "HbA1c (average blood sugar)") with the official name underneath. Units are readable (`mm[Hg]` → mmHg). Values are rounded sensibly.
 - **Current vs. past.** Only active conditions and current medications are shown by default. Resolved and stopped items are in collapsible "history" lists.
-- **Privacy by design.** Read-only scopes; selective sharing; expiring links; optional passcode; questions stored only in the browser and deleted on sign-out; no health data in the URL or console.
+- **No paper.** The check-in form replaces the clipboard, the clinic gets the data digitally, and the patient keeps a PDF instead of a printout.
+- **Privacy by design.** Read-only scopes; selective sharing; short expiring links with a countdown; stop sharing at any time; check-in details stored only in the browser and deleted on sign-out; no health data in the URL or console.
 - **Accessibility (WCAG 2.1 AA target).** Semantic landmarks and headings, a skip link, table caption with row and column headers, live regions for loading and errors, visible focus outlines, 44 px touch targets, meaning never conveyed by colour alone, dark mode, and a stacked layout on phones.
 - **Security.** Every value from the FHIR server is added with `textContent`, never `innerHTML`.
 
@@ -53,7 +75,7 @@ Every time a patient sees a new doctor, visits urgent care or travels, they're a
 
 | File | Purpose |
 |---|---|
-| `index.html` | App home and OAuth redirect target: loads the record, renders the summary, printing and sharing |
+| `index.html` | App home and OAuth redirect target: loads the record, renders the summary, the digital check-in form, PDFs and QR sharing |
 | `launch.html` | Patient standalone sign-in against the SMART Health IT R4 sandbox. `launch.html?picker=1` opens the SMART patient browser so you can pick any sandbox patient, not just the 10 in the login list |
 | `demo-patients.js` | **The demo patient list.** Edit this file to change which synthetic patients appear on the start page and sign-in page |
 | `health.html` | Static hosting smoke check |
@@ -112,16 +134,24 @@ To test locally: `python3 -m http.server 8000`, then open `http://localhost:8000
 - [ ] "Previous" shows a direction word, or "No earlier result"
 - [ ] Resolved conditions and stopped medications are only in the collapsible history lists
 - [ ] A patient with very little data still shows every section with a clear empty message
-- [ ] Print summary includes the written questions; Print emergency card shows only the essentials
-- [ ] Share: unticking every section shows "Choose at least one section to share"; a 1–3 character passcode is rejected
-- [ ] Share creates a QR code; scanning it opens the viewer and shows only the chosen sections
-- [ ] Sign out clears the session and the saved questions
+- [ ] Check-in details save as you type and are still there after reloading the page
+- [ ] **Check in now** shows a QR code with a 15-minute countdown; the QR disappears when the time runs out
+- [ ] **Stop sharing now** makes the QR stop working (scanning it afterwards fails)
+- [ ] Scanning the QR with the viewer shows only the chosen sections, plus the summary PDF and the check-in PDF
+- [ ] Scan it with the CMS reference scanner (github.com/CMSgov/kill-the-clipboard-qr-code-reader): it finds the Patient, the US Core resources and both PDFs
+- [ ] Unticking every section shows "Choose at least one thing to share"
+- [ ] **Download PDF** saves the summary with the check-in details
+- [ ] Sign out stops any active link and clears the session and the saved check-in details
 - [ ] Tab through the page: focus is always visible
 - [ ] On a phone-width screen the results become stacked cards
 
 ## Limitations and next steps
 
-- **Demo only.** The SMART Health Link file is hosted on a public demo server (`api.vaxx.link`) and viewed with a public demo viewer. A real deployment would use its own SHL server. Expiry and passcode depend on the demo server honouring them.
+- **Demo only.** The SMART Health Link file is hosted on a public demo server (`api.vaxx.link`) and viewed with a public demo viewer. A real deployment would use its own SHL server with the `U` flag.
+- **Identity verification.** CMS expects patients to verify their identity with a high-assurance credential (IAL2/AAL2, for example CLEAR, ID.me or a mobile driver's licence) when they set up a Kill the Clipboard app. The sandbox has no identity step, so this demo doesn't either.
+- **Real records.** A production app would get records through a CMS Aligned Network rather than one sandbox, and would need independent review (for example CARIN-CFA accreditation) to be listed in the Medicare App Library.
+- **Insurance.** The sandbox has no insurance data, so insurance details are typed in by the patient and sent in the check-in PDF. A production app would send a CARIN Digital Insurance Card (FHIR Coverage).
+- **Visit summary back to the patient.** The spec envisions the clinic returning a FHIR visit summary through the same channel; that needs a backend and is a next step.
 - Reads up to 300 results per resource type (3 pages of 100).
 - Planned: trend charts for repeated tests, plain-language explanations for each test, an upcoming-appointments section and translations.
 
