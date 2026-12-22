@@ -69,10 +69,26 @@
     .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.2rem; color: var(--on-spruce); text-decoration: none; margin-right: auto; }
     .brand svg { width: 2rem; height: 2rem; flex: none; }
     .appnav { display: flex; gap: .25rem; }
-    .appnav a { color: var(--on-spruce-muted); text-decoration: none; padding: .5rem .7rem; border-radius: var(--r-control); font-size: .98rem; }
+    .appnav a { white-space: nowrap; color: var(--on-spruce-muted); text-decoration: none; padding: .5rem .7rem; border-radius: var(--r-control); font-size: .98rem; }
     .appnav a:hover { color: var(--on-spruce); background: rgba(255,255,255,.08); }
     .appbar :focus-visible { outline-color: var(--pollen); }
     .appbar-actions { display: flex; align-items: center; gap: .5rem; }
+    .lang-btn { min-height: 40px; padding: .35rem .8rem; font-weight: 400; }
+    .lang-short { display: none; }
+    @media (max-width: 600px) {
+      .lang-btn { padding: .35rem .55rem; min-width: 44px; }
+      .lang-long { display: none; }
+      .lang-short { display: inline; }
+      .appbar-inner { gap: .5rem; }
+      .brand { font-size: 1.05rem; gap: .4rem; }
+      .appbar-actions { gap: .35rem; }
+      .appbar-actions .btn { padding-left: .7rem; padding-right: .7rem; }
+    }
+    @media (max-width: 380px) {
+      .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .appbar-actions .btn, .lang-btn { padding-left: .5rem; padding-right: .5rem; font-size: .95rem; }
+    }
+
     @media (max-width: 860px) { .appnav { display: none; } }
 
     /* Buttons */
@@ -149,10 +165,10 @@
     .sample-qr { width: 11.5rem; height: 11.5rem; display: block; border-radius: 10px; }
 
     .dash { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.25rem; align-items: start; }
-    .dash-main { display: grid; gap: 1.25rem; min-width: 0; }
+    .dash-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-width: 0; }
     .dash-rail { min-width: 0; }
     @media (min-width: 1061px) and (min-height: 820px) { .dash-rail { position: sticky; top: 5rem; } }
-    @media (max-width: 1060px) { .dash { grid-template-columns: 1fr; } .dash-rail { order: -1; } }
+    @media (max-width: 1060px) { .dash { grid-template-columns: minmax(0, 1fr); } .dash-rail { order: -1; } }
 
     .section { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 1.25rem 1.4rem; }
     .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
@@ -177,6 +193,20 @@
     details { margin-top: .6rem; }
     details summary { cursor: pointer; color: var(--lagoon); padding: .3rem 0; }
     .error-text { color: var(--danger); font-weight: 700; }
+
+    /* What's new, caregiver mode */
+    .whatsnew-head { align-items: flex-end; flex-wrap: wrap; }
+    .whatsnew-head .field { flex: 0 1 20rem; min-width: 0; max-width: 100%; }
+    .whatsnew-head select { max-width: 100%; }
+    .new-kind { display: inline-block; font-size: .8rem; font-weight: 700; color: var(--lagoon); background: var(--lagoon-soft); border-radius: 999px; padding: .02rem .5rem; margin-right: .45rem; }
+    .badge-new { color: var(--lagoon); background: var(--lagoon-soft); border-color: var(--lagoon); }
+    .caregiver-line { margin: .5rem 0 0; }
+    .band-link { font: inherit; font-size: .95rem; background: none; border: 0; padding: 0; color: var(--on-spruce-muted); text-decoration: underline; cursor: pointer; }
+    .band-link:hover { color: var(--on-spruce); }
+    .caregiver-banner { margin-top: 1rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem 1rem; flex-wrap: wrap; background: var(--pollen); color: var(--pollen-ink); border-radius: var(--r-panel); padding: .6rem .9rem; font-weight: 700; }
+    .caregiver-banner .btn-quiet { color: var(--pollen-ink); border-color: var(--pollen-ink); min-height: 38px; padding: .3rem .8rem; }
+    .caregiver-panel { margin-bottom: 1rem; }
+    .pass-by { grid-column: 1 / -1; font-size: .9rem; color: var(--muted); margin-top: .35rem; }
 
     /* Forms */
     label { font-weight: 700; }
@@ -286,14 +316,16 @@
     <div class="wrap appbar-inner">
       <a class="brand" href="./">
         <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="1" y="5" width="30" height="22" rx="6" fill="#F2C14E"/><circle cx="1" cy="16" r="3.2" fill="#0F3D3E"/><circle cx="31" cy="16" r="3.2" fill="#0F3D3E"/><path d="M10 16.5l4 4 8-9" fill="none" stroke="#0F3D3E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>CarryCare</span>
+        <span class="brand-name">CarryCare</span>
       </a>
+      <button class="btn btn-quiet lang-btn" type="button" id="lang-btn" data-i18n-skip>Français</button>
       <div class="appbar-actions" id="signed-in-actions" hidden>
         <nav class="appnav" aria-label="Sections">
           <a href="#summary">Summary</a>
-          <a href="#details-section">My details</a>
-          <a href="#intake-section">Check-in form</a>
-          <a href="#share-section">Check-in pass</a>
+          <a href="#whatsnew-section">What's new</a>
+          <a href="#details-section" data-fr="Mes infos">My details</a>
+          <a href="#intake-section" data-fr="Formulaire">Check-in form</a>
+          <a href="#share-section" data-fr="Carte">Check-in pass</a>
         </nav>
         <button class="btn btn-pollen" type="button" id="checkin-btn">Check in now</button>
         <details class="menu" id="account-menu">
@@ -385,7 +417,12 @@
             <div>
               <h1 id="record-title">Health summary</h1>
               <ul class="facts" id="identity-facts"></ul>
+              <p class="caregiver-line no-print"><button class="band-link" type="button" id="caregiver-open">Managing this record for someone else?</button></p>
             </div>
+          </div>
+          <div class="caregiver-banner" id="caregiver-banner" role="note" hidden>
+            <span id="caregiver-text"></span>
+            <button class="btn btn-quiet no-print" type="button" id="cg-stop">Stop caregiver mode</button>
           </div>
           <ul class="tiles not-card" id="tiles" aria-label="Summary counts"></ul>
         </div>
@@ -397,10 +434,35 @@
         <!-- Shown only when Patient.deceasedBoolean or Patient.deceasedDateTime says the patient has died -->
         <div id="deceased-notice" class="alert alert-neutral deceased-notice" role="note" hidden></div>
         <!-- Allergies are the most safety-critical item, so they sit above everything else -->
+        <!-- Caregiver mode: who is managing the record -->
+        <section class="section no-print caregiver-panel" id="caregiver-panel" aria-labelledby="cg-title" hidden>
+          <h2 id="cg-title">Caregiver mode</h2>
+          <p class="hint">Use this if you're a parent, guardian or legal representative managing this record for someone else. CarryCare labels what you share so the clinic knows a caregiver sent it. It's saved only in this browser and removed when you sign out.</p>
+          <div class="field-row">
+            <div class="field"><label for="cg-name">Your name</label><input id="cg-name" type="text" autocomplete="off"></div>
+            <div class="field"><label for="cg-relationship">Your relationship</label><input id="cg-relationship" type="text" autocomplete="off" placeholder="For example: Daughter, Parent, Legal guardian"></div>
+          </div>
+          <div class="intake-actions">
+            <button class="btn btn-primary" type="button" id="cg-start">Start caregiver mode</button>
+            <button class="btn" type="button" id="cg-cancel">Cancel</button>
+          </div>
+          <p class="error-text" id="cg-error" role="alert"></p>
+        </section>
+
         <div id="allergy-alert" class="alert alert-neutral" role="note"></div>
 
         <div class="dash">
           <div class="dash-main">
+            <!-- What's new: changes since the last visit, or the latest part of the record -->
+            <section class="section not-card" id="whatsnew-section" aria-labelledby="whatsnew-title">
+              <div class="section-head whatsnew-head">
+                <h2 id="whatsnew-title">What's new</h2>
+                <div class="field"><label for="whatsnew-since">Show</label><select id="whatsnew-since"></select></div>
+              </div>
+              <p class="hint" id="whatsnew-note"></p>
+              <div id="whatsnew-body"></div>
+            </section>
+
             <section class="section not-card" id="results-section" aria-labelledby="results-title">
               <div class="section-head"><h2 id="results-title">Recent results</h2></div>
               <div id="results-body"></div>
@@ -515,6 +577,7 @@
               <div class="pass-who">
                 <span class="k">Patient</span><span class="k">Valid for</span>
                 <span class="v" id="pass-name">You</span><span class="v" id="pass-valid">15 min</span>
+                <span class="pass-by" id="pass-by" hidden>Shared by <strong id="pass-by-name"></strong>, caregiver</span>
               </div>
               <div class="pass-perf" aria-hidden="true"><span></span></div>
               <div class="pass-body">
@@ -538,9 +601,12 @@
                       <option value="900" selected>At the front desk (15 minutes)</option>
                       <option value="172800">Before my visit (48 hours)</option>
                       <option value="604800">Ongoing care (7 days)</option>
+                      <option value="604800-family">Family or a caregiver (7 days)</option>
                     </select>
                   </div>
                   <button class="btn btn-primary" type="button" id="share-btn" style="width:100%;">Create QR code</button>
+                  <button class="btn" type="button" id="share-family" style="width:100%;margin-top:.5rem;">Share with family instead</button>
+                  <p class="hint" style="margin:.35rem 0 0;">A 7-day link with your allergies, medications, conditions and personal details, including your emergency contact.</p>
                   <p id="share-error" class="error-text" role="alert"></p>
                 </div>
                 <p id="share-status" class="hint" aria-live="polite" style="margin:.25rem 0 0;"></p>
@@ -607,6 +673,246 @@
     }
 
     function clear(node) { node.textContent = ""; return node; }
+    // ------------------------------------------------------------------
+    // English / Français. Interface text is translated as it appears on the
+    // page (a MutationObserver watches for new text), using exact phrases
+    // and a few patterns for text that contains names, dates or numbers.
+    // Patient data from the record stays as recorded. PDFs and shared files
+    // stay in English because they go to clinicians.
+    // ------------------------------------------------------------------
+    var LANG = (function () { try { return localStorage.getItem("carrycare-lang") === "fr" ? "fr" : "en"; } catch (e) { return "en"; } })();
+    var pdfEnglish = false;   // true while a PDF is being built
+    function LOCALE() { return LANG === "fr" && !pdfEnglish ? "fr-CA" : undefined; }
+
+    var FR = {
+      "(as printed on your card)": "(comme sur votre carte)", "(from your record)": "(de votre dossier)", ", caregiver": ", proche aidant",
+      "7 days": "7 jours", "48 hours": "48 heures",
+      "A 7-day link with your allergies, medications, conditions and personal details, including your emergency contact.": "Un lien valide 7 jours avec vos allergies, médicaments, problèmes de santé et renseignements personnels, y compris votre personne à joindre en cas d'urgence.",
+      "Abnormal": "Anormal", "Active conditions": "Problèmes de santé actifs", "Age at death:": "Âge au décès :", "Age:": "Âge :",
+      "Aligned with CMS Kill the Clipboard": "Conforme à l'initiative Kill the Clipboard des CMS", "Allergies:": "Allergies :",
+      "Allergies couldn't be loaded.": "Impossible de charger les allergies.",
+      "Allergies, medications and results in one place, with anything outside the normal range flagged.": "Allergies, médicaments et résultats au même endroit, avec les valeurs hors normes signalées.",
+      "At the front desk (15 minutes)": "À l'accueil (15 minutes)", "Before my visit (48 hours)": "Avant mon rendez-vous (48 heures)",
+      "Built on open standards": "Fondé sur des normes ouvertes", "Cancel": "Annuler",
+      "Caregiver mode": "Mode proche aidant", "Caregiver mode is on.": "Le mode proche aidant est activé.", "Caregiver mode is off.": "Le mode proche aidant est désactivé.",
+      "CarryCare helps you check in and prepare for your visit. It doesn't replace medical advice and doesn't check for drug interactions. This demo doesn't verify your identity; a real Kill the Clipboard app verifies it with a high-assurance credential before sharing.": "CarryCare vous aide à vous enregistrer et à préparer votre rendez-vous. L'application ne remplace pas un avis médical et ne vérifie pas les interactions médicamenteuses. Cette démo ne vérifie pas votre identité; une vraie application Kill the Clipboard la vérifie avec une preuve d'identité de haut niveau avant tout partage.",
+      "CarryCare is a demonstration app built on SMART on FHIR, using synthetic patients from the SMART Health IT sandbox.": "CarryCare est une application de démonstration basée sur SMART on FHIR, qui utilise des patients fictifs de l'environnement de test SMART Health IT.",
+      "CarryCare puts your allergies, conditions, medications, vaccines and recent results in one place, with a digital check-in form instead of paper. At the front desk, show your check-in pass and the clinic scans your details straight into its system.": "CarryCare réunit vos allergies, problèmes de santé, médicaments, vaccins et résultats récents, avec un formulaire d'enregistrement numérique au lieu du papier. À l'accueil, présentez votre carte d'enregistrement et la clinique numérise vos renseignements directement dans son système.",
+      "Change what's shared": "Modifier ce qui est partagé",
+      "Changes saved automatically in this browser. Press Save to confirm.": "Modifications sauvegardées automatiquement dans ce navigateur. Appuyez sur Sauvegarder pour confirmer.",
+      "Check in at any clinic without a clipboard": "Enregistrez-vous dans n'importe quelle clinique, sans formulaire papier",
+      "Check in now": "M'enregistrer", "Check-in form": "Formulaire d'enregistrement", "Check-in link": "Lien d'enregistrement", "Check-in pass": "Carte d'enregistrement",
+      "Choose a patient to explore": "Choisir un patient à explorer", "Choose at least one thing to share.": "Choisissez au moins un élément à partager.",
+      "Choose a range above to see the latest part of your record.": "Choisissez une période ci-dessus pour voir la partie la plus récente de votre dossier.",
+      "Choose what to share. The QR code works for 15 minutes, and you can stop sharing at any time.": "Choisissez ce que vous partagez. Le code QR fonctionne pendant 15 minutes et vous pouvez arrêter le partage à tout moment.",
+      "Clinic or practice": "Clinique ou cabinet", "Condition": "Problème de santé", "Conditions": "Problèmes de santé",
+      "Conditions (last recorded)": "Problèmes de santé (derniers inscrits)", "Conditions as last recorded": "Problèmes de santé, tels qu'inscrits en dernier",
+      "Copy link for online check-in": "Copier le lien pour l'enregistrement en ligne", "Copy link to send": "Copier le lien à envoyer",
+      "Couldn't load the full sandbox list right now, so only the demo patients are shown. You can still use Search all sandbox patients.": "Impossible de charger la liste complète pour l'instant; seuls les patients de démo sont affichés. Vous pouvez quand même utiliser Chercher parmi tous les patients de test.",
+      "Create QR code": "Créer le code QR", "Create a new QR code": "Créer un nouveau code QR", "Current medications": "Médicaments actuels",
+      "Date not recorded": "Date non inscrite",
+      "Demo patients (recommended)": "Patients de démo (recommandés)",
+      "Demo using synthetic patients from the SMART Health IT sandbox. Don't enter real health information.": "Démo avec des patients fictifs de l'environnement de test SMART Health IT. N'entrez pas de vrais renseignements de santé.",
+      "Died:": "Décès :", "Download PDF summary": "Télécharger le résumé PDF", "Email": "Courriel",
+      "Emergency contact": "Personne à joindre en cas d'urgence", "Emergency contact:": "Personne à joindre en cas d'urgence :", "Emergency health card": "Carte santé d'urgence",
+      "Enter your name.": "Entrez votre nom.",
+      "Every patient here is a synthetic record from the SMART Health IT sandbox.": "Tous les patients ici sont des dossiers fictifs de l'environnement de test SMART Health IT.",
+      "Example of a CarryCare check-in pass with a QR code and a 15-minute countdown": "Exemple de carte d'enregistrement CarryCare avec un code QR et un compte à rebours de 15 minutes",
+      "Family or a caregiver (7 days)": "Famille ou proche aidant (7 jours)", "Female": "Femme", "Male": "Homme", "Other": "Autre", "Unknown": "Inconnu",
+      "Fill in the form once": "Remplissez le formulaire une seule fois",
+      "For example: Abbott": "Par exemple : Abbott", "For example: Daughter": "Par exemple : Fille", "For example: Daughter, Parent, Legal guardian": "Par exemple : Fille, Parent, Tuteur légal",
+      "For example: Dr. Ana Patel": "Par exemple : Dre Ana Patel", "For example: Follow-up for blood pressure": "Par exemple : Suivi de la tension artérielle",
+      "For example: Is my blood pressure medication still right for me?": "Par exemple : Mon médicament pour la tension me convient-il toujours?",
+      "Gender:": "Genre :", "Born:": "Naissance :", "Group number": "Numéro de groupe", "HL7 FHIR R4 and US Core": "HL7 FHIR R4 et US Core",
+      "Health summary": "Résumé de santé", "High": "Élevé", "Home address": "Adresse", "Hosting the encrypted file…": "Hébergement du fichier chiffré…",
+      "How it works": "Comment ça marche", "How you'll share it": "Comment vous le partagerez", "Insurance": "Assurance",
+      "It shows what's in the record and the details you enter. It isn't a medical device and doesn't replace advice from a healthcare professional.": "Elle montre ce qui figure au dossier et les renseignements que vous entrez. Ce n'est pas un instrument médical et elle ne remplace pas l'avis d'un professionnel de la santé.",
+      "Keep these up to date for the clinic. CarryCare can't change your official health record, so updates are saved in this browser and sent with your QR code when you include them. They're removed when you sign out.": "Tenez ces renseignements à jour pour la clinique. CarryCare ne peut pas modifier votre dossier de santé officiel : vos mises à jour sont donc sauvegardées dans ce navigateur et envoyées avec votre code QR si vous les incluez. Elles sont supprimées à la déconnexion.",
+      "Latest 12 months of my record": "Les 12 derniers mois de mon dossier", "Latest 3 months of my record": "Les 3 derniers mois de mon dossier", "Latest vaccine": "Dernier vaccin",
+      "Loading sandbox patients…": "Chargement des patients de test…", "Loading your health record…": "Chargement de votre dossier de santé…", "Low": "Bas",
+      "Managing this record for someone else?": "Vous gérez ce dossier pour quelqu'un d'autre?", "Medication": "Médicament", "Medications": "Médicaments",
+      "Medications (last recorded)": "Médicaments (derniers inscrits)", "Medications as last recorded": "Médicaments, tels qu'inscrits en dernier",
+      "Medications and conditions are shown as they were last recorded and may not have been updated. Check-in and sharing are turned off for this record. You can still download it as a PDF.": "Les médicaments et problèmes de santé sont affichés tels qu'ils ont été inscrits en dernier et n'ont peut-être pas été mis à jour. L'enregistrement et le partage sont désactivés pour ce dossier. Vous pouvez quand même le télécharger en PDF.",
+      "Medicines or supplements you take that aren't listed above": "Médicaments ou suppléments que vous prenez et qui ne figurent pas ci-dessus",
+      "Member ID": "Numéro de membre", "More": "Plus", "More options": "Plus d'options",
+      "My check-in details": "Mes renseignements d'enregistrement", "My details": "Mes renseignements", "My healthcare provider": "Mon professionnel de la santé",
+      "My healthcare provider:": "Mon professionnel de la santé :", "My personal details": "Mes renseignements personnels", "Name": "Nom", "Name not recorded": "Nom non inscrit",
+      "New": "Nouveau", "New allergies or reactions": "Nouvelles allergies ou réactions",
+      "No active conditions recorded.": "Aucun problème de santé actif inscrit.", "No current medications recorded.": "Aucun médicament actuel inscrit.", "No date": "Sans date",
+      "No earlier result": "Aucun résultat antérieur", "No known allergies recorded.": "Aucune allergie connue inscrite.", "No new items in this range.": "Rien de nouveau pendant cette période.",
+      "No patients match that name": "Aucun patient ne correspond à ce nom",
+      "No recent lab results or vital signs are recorded for this sandbox patient.": "Aucun résultat de laboratoire ni signe vital récent n'est inscrit pour ce patient de test.",
+      "No vaccines recorded.": "Aucun vaccin inscrit.", "None recorded": "Rien d'inscrit", "Normal range": "Valeurs normales", "Not active": "Inactive", "Not given": "Non indiqué",
+      "Not recorded": "Non inscrit", "Not shared yet": "Pas encore partagée", "On hold": "En attente", "Ongoing care (7 days)": "Soins continus (7 jours)",
+      "Over a year old": "Datant de plus d'un an", "Personal details": "Renseignements personnels", "Phone": "Téléphone", "Phone:": "Téléphone :", "Plan name": "Nom du régime",
+      "Please confirm your allergies with your doctor.": "Veuillez confirmer vos allergies avec votre médecin.", "Preferred name": "Nom préféré", "Preferred pharmacy": "Pharmacie habituelle",
+      "Preliminary": "Préliminaire", "Preparing your summary…": "Préparation de votre résumé…", "Previous": "Précédent", "Print emergency card": "Imprimer la carte d'urgence",
+      "Provider name": "Nom du professionnel", "QR code for checking in with your health summary": "Code QR pour vous enregistrer avec votre résumé de santé",
+      "Questions for my doctor": "Questions pour mon médecin", "Reason for visit": "Motif de la visite",
+      "Reason for visit, insurance and questions, typed on your phone instead of on a clipboard.": "Motif de la visite, assurance et questions, saisis sur votre téléphone plutôt que sur papier.",
+      "Recent results": "Résultats récents", "Relationship": "Lien", "Result": "Résultat", "Results outside range": "Résultats hors normes", "Review your record": "Consultez votre dossier",
+      "Sample patient": "Patient fictif", "Save check-in details": "Sauvegarder le formulaire d'enregistrement", "Save personal details": "Sauvegarder mes renseignements personnels",
+      "Search all sandbox patients": "Chercher parmi tous les patients de test", "Search by name": "Chercher par nom", "Share with family instead": "Partager plutôt avec ma famille",
+      "Shared by": "Partagé par", "Show": "Afficher", "Show fewer tests": "Afficher moins d'analyses", "Show your pass": "Présentez votre carte",
+      "Sign in as this patient": "Me connecter comme ce patient", "Sign out": "Me déconnecter", "Since I last opened CarryCare": "Depuis ma dernière visite dans CarryCare",
+      "Skip to content": "Passer au contenu",
+      "Some fields were filled in from your health record. Check them and update anything that has changed.": "Certains champs ont été remplis à partir de votre dossier de santé. Vérifiez-les et mettez à jour ce qui a changé.",
+      "Start caregiver mode": "Activer le mode proche aidant", "Stop caregiver mode": "Désactiver le mode proche aidant", "Stop sharing now": "Arrêter le partage maintenant",
+      "Summary": "Résumé", "Summary counts": "Totaux du résumé", "Summary prepared:": "Résumé préparé le :", "Symptoms and how long you've had them": "Symptômes et depuis combien de temps",
+      "Test": "Analyse",
+      "This replaces the paper intake form. It's saved only in this browser, sent only when you include it in a QR code, and removed when you sign out.": "Ce formulaire remplace le formulaire papier. Il est sauvegardé seulement dans ce navigateur, envoyé seulement si vous l'incluez dans un code QR et supprimé à la déconnexion.",
+      "Try the demo patient": "Essayer le patient de démo", "Use the sandbox's own login list": "Utiliser la liste de connexion de l'environnement de test",
+      "Use this if you're a parent, guardian or legal representative managing this record for someone else. CarryCare labels what you share so the clinic knows a caregiver sent it. It's saved only in this browser and removed when you sign out.": "Utilisez ce mode si vous êtes un parent, un tuteur ou un représentant légal qui gère ce dossier pour quelqu'un d'autre. CarryCare indique ce que vous partagez pour que la clinique sache qu'un proche aidant l'a envoyé. Ce mode est sauvegardé seulement dans ce navigateur et supprimé à la déconnexion.",
+      "Vaccine": "Vaccin", "Vaccines": "Vaccins", "Valid for": "Valide pendant", "What to share": "Quoi partager", "What's new": "Nouveautés", "You": "Vous",
+      "Your QR code is a SMART Health Link: an encrypted, expiring pointer to your summary, as used by the CMS Kill the Clipboard initiative. The encrypted file is hosted on a public demo server, so use sandbox data only.": "Votre code QR est un lien SMART Health Link : un pointeur chiffré et temporaire vers votre résumé, comme le prévoit l'initiative Kill the Clipboard des CMS. Le fichier chiffré est hébergé sur un serveur de démonstration public; utilisez seulement des données de test.",
+      "Your QR code is ready.": "Votre code QR est prêt.", "Your health summary is ready.": "Votre résumé de santé est prêt.",
+      "Your most recent result for each test. Results outside the normal range are listed first.": "Votre résultat le plus récent pour chaque analyse. Les résultats hors normes sont présentés en premier.",
+      "Your name": "Votre nom", "Your relationship": "Votre lien avec la personne", "health check": "vérification du site", "or open the": "ou ouvrez la",
+      "Sections": "Sections", "Patient": "Patient", "Date": "Date", "Allergies": "Allergies",
+      // Sentences that appear inside longer messages
+      "This is your first visit on this device.": "C'est votre première visite sur cet appareil.",
+      "Next time, CarryCare will show what's changed since today.": "La prochaine fois, CarryCare affichera ce qui a changé depuis aujourd'hui.",
+      "Show this code at the front desk, or copy the link into the clinic's online check-in.": "Présentez ce code à l'accueil ou copiez le lien dans l'enregistrement en ligne de la clinique.",
+      "Anyone who has the code or link can open it until it expires.": "Toute personne qui a le code ou le lien peut l'ouvrir jusqu'à son expiration.",
+      "Send this link to a family member or caregiver you trust.": "Envoyez ce lien à un membre de votre famille ou à un proche aidant de confiance.",
+      "It works for 7 days, and you can stop sharing at any time.": "Il fonctionne pendant 7 jours et vous pouvez arrêter le partage à tout moment.",
+      "Your record may still contain them, so please check with your clinic.": "Votre dossier en contient peut-être quand même; vérifiez auprès de votre clinique.",
+      "Your session has ended. Please": "Votre session a expiré. Veuillez vous", "sign in again": "reconnecter", "to load your latest record.": "pour charger votre dossier le plus récent.",
+      "Link copied.": "Lien copié.", "Paste it into the clinic's online check-in.": "Collez-le dans l'enregistrement en ligne de la clinique.",
+      "This QR code has expired.": "Ce code QR a expiré.", "Create a new one when you need it.": "Créez-en un nouveau au besoin.",
+      "Sharing stopped.": "Partage arrêté.", "This QR code no longer works.": "Ce code QR ne fonctionne plus.",
+      "The forms you chose are empty.": "Les formulaires choisis sont vides.", "Fill them in above, or choose part of your record to share.": "Remplissez-les ci-dessus ou choisissez une partie de votre dossier à partager.",
+      "Couldn't reach the sharing server to stop the link.": "Impossible de joindre le serveur de partage pour arrêter le lien.", "It will still stop working when it expires.": "Il cessera quand même de fonctionner à son expiration.",
+      "Couldn't save: this browser is blocking storage.": "Sauvegarde impossible : ce navigateur bloque le stockage.", "Your details will still be sent if you create a QR code now.": "Vos renseignements seront quand même envoyés si vous créez un code QR maintenant.",
+      "Please try again later.": "Veuillez réessayer plus tard.", "The PDF tool didn't load.": "L'outil PDF ne s'est pas chargé.", "Check your connection and try again.": "Vérifiez votre connexion et réessayez.",
+      "No patient was selected during sign-in.": "Aucun patient n'a été choisi à la connexion.", "Please sign in again and choose a patient.": "Veuillez vous reconnecter et choisir un patient.",
+      "Please try signing in again.": "Veuillez essayer de vous reconnecter.", "Sign-in did not finish.": "La connexion n'a pas abouti.", "We couldn't load your patient details.": "Impossible de charger vos renseignements de patient.",
+      // Patient-friendly test names
+      "Blood pressure": "Tension artérielle", "Systolic blood pressure": "Tension systolique", "Diastolic blood pressure": "Tension diastolique", "LDL cholesterol": "Cholestérol LDL",
+      "HDL cholesterol": "Cholestérol HDL", "Total cholesterol": "Cholestérol total", "Triglycerides": "Triglycérides", "HbA1c (average blood sugar)": "HbA1c (glycémie moyenne)",
+      "Blood sugar (glucose)": "Glycémie (glucose)", "Height": "Taille", "Weight": "Poids", "Body mass index (BMI)": "Indice de masse corporelle (IMC)", "Heart rate": "Fréquence cardiaque",
+      "Breathing rate": "Fréquence respiratoire", "Body temperature": "Température corporelle", "Oxygen level": "Saturation en oxygène", "Creatinine (kidney test)": "Créatinine (test rénal)",
+      "Kidney function (eGFR)": "Fonction rénale (DFGe)", "Pain score": "Score de douleur",
+      // Demo patient descriptions (demo-patients.js)
+      "Adult, born 1974. Allergies, 7 active conditions, current medications, vaccines, blood pressure and cholesterol results.": "Adulte, née en 1974. Allergies, 7 problèmes de santé actifs, médicaments actuels, vaccins, résultats de tension artérielle et de cholestérol.",
+      "Adult, born 1972. Ongoing conditions, current medications and a long history of vital signs and lab results.": "Adulte, né en 1972. Problèmes de santé continus, médicaments actuels et long historique de signes vitaux et de résultats de laboratoire.",
+      "Young adult, born 1994. Several current medications and recent results.": "Jeune adulte, née en 1994. Plusieurs médicaments actuels et résultats récents.",
+      "Child, born 2014. A long vaccine history, for the parent and caregiver story.": "Enfant, née en 2014. Long historique de vaccination, pour le scénario du parent et du proche aidant."
+    };
+    var FR_LISTS = { "your personal details": "vos renseignements personnels", "your check-in details": "vos renseignements d'enregistrement",
+                     "results": "résultats", "conditions": "problèmes de santé", "medications": "médicaments", "vaccines": "vaccins",
+                     "personal details": "renseignements personnels", "check-in details": "renseignements d'enregistrement" };
+    function frWord(w) { return FR[w] || FR_LISTS[w] || w; }
+    function frDesc(d) {   // "Male, born 1964, died 1989" from the patient chooser
+      return d.replace(/^(Male|Female|Other|Unknown)/, function (g) { return FR[g]; }).replace(/born (\d{4})/, "naissance $1").replace(/died (\d{4})/, "décès $1").replace(/deceased/, "décédé");
+    }
+    var FR_PATTERNS = [
+      [/^Health summary for (.+)$/, "Résumé de santé de $1"],
+      [/^Try the demo patient: (.+)$/, "Essayer le patient de démo : $1"],
+      [/^(.+) \(featured\)$/, "$1 (en vedette)"],
+      [/^Allergies \((\d+)\):$/, "Allergies ($1) :"],
+      [/^Caregiver mode: (.+) is managing (.+)'s record\.$/, "Mode proche aidant : $1 gère le dossier de $2."],
+      [/^Expires in (\d+:\d\d)$/, "Expire dans $1"],
+      [/^Works until (.+)$/, "Valide jusqu'au $1"],
+      [/^(\d+) years$/, "$1 ans"], [/^(\d+) days$/, "$1 jours"], [/^(\d+) hours$/, "$1 heures"],
+      [/^Prescribed (.+)$/, "Prescrit le $1"],
+      [/^Since (.+?) · Ended (.+)$/, "Depuis le $1 · Terminé le $2"], [/^Since (.+)$/, "Depuis le $1"],
+      [/^Under (.+)$/, "Moins de $1"], [/^Over (.+)$/, "Plus de $1"],
+      [/^↑ Up from (.+)$/, "↑ En hausse par rapport à $1"], [/^↓ Down from (.+)$/, "↓ En baisse par rapport à $1"],
+      [/^No change from (.+)$/, "Aucun changement par rapport à $1"], [/^Previous: (.+)$/, "Précédent : $1"],
+      [/^Other recorded findings \((\d+)\)$/, "Autres constats inscrits ($1)"],
+      [/^Resolved or inactive conditions \((\d+)\)$/, "Problèmes de santé résolus ou inactifs ($1)"],
+      [/^Stopped or completed medications \((\d+)\)$/, "Médicaments arrêtés ou terminés ($1)"],
+      [/^Older vaccines \((\d+)\)$/, "Vaccins plus anciens ($1)"],
+      [/^Show all (\d+) tests$/, "Afficher les $1 analyses"],
+      [/^This is the health record of (.+), who died on (.+)\.$/, "Voici le dossier de santé de $1, décédé(e) le $2."],
+      [/^This is the health record of (.+), who has died\. The date of death isn't recorded\.$/, "Voici le dossier de santé de $1, décédé(e). La date du décès n'est pas inscrite."],
+      [/^✓ Saved in this browser at (.+)\. Only you can see it until you share it in a QR code\.$/, "✓ Sauvegardé dans ce navigateur à $1. Vous seul pouvez le voir tant que vous ne le partagez pas dans un code QR."],
+      [/^Your (personal details|check-in details) saved in this browser have been loaded\.$/, function (m, w) { return "Vos " + FR_LISTS[w] + " sauvegardés dans ce navigateur ont été chargés."; }],
+      [/^(\d+) updates? since you last opened CarryCare on (.+)\.$/, function (m, n, d) { return n + (n === "1" ? " nouveauté" : " nouveautés") + " depuis votre dernière visite dans CarryCare, le " + d + "."; }],
+      [/^Nothing has changed since you last opened CarryCare on (.+)\.$/, "Rien n'a changé depuis votre dernière visite dans CarryCare, le $1."],
+      [/^Showing the latest (3|12) months of your record \((.+) to (.+)\)\.$/, "Affichage des $1 derniers mois de votre dossier (du $2 au $3)."],
+      [/^And (\d+) more\. New results are marked New in Recent results\.$/, "Et $1 de plus. Les nouveaux résultats portent la mention Nouveau dans Résultats récents."],
+      [/^(\d+) patients: (\d+) demo patients and (\d+) more synthetic sandbox patients\. Type a name to narrow the list\.$/, "$1 patients : $2 patients de démo et $3 autres patients de test fictifs. Tapez un nom pour réduire la liste."],
+      [/^(\d+) matching patients?\.$/, function (m, n) { return n + (n === "1" ? " patient correspondant." : " patients correspondants."); }],
+      [/^All synthetic sandbox patients \((\d+)\)$/, "Tous les patients de test fictifs ($1)"],
+      [/^(.+) \(((?:Male|Female|Other|Unknown)(?:, born \d{4})?(?:, died \d{4}|, deceased)?)\)$/, function (m, name, d) { return name + " (" + frDesc(d) + ")"; }],
+      [/^((?:Male|Female|Other|Unknown)(?:, born \d{4})?(?:, died \d{4}|, deceased)?)\.( CarryCare shows a deceased patient's record read-only, with check-in turned off\.)?$/,
+        function (m, d, dead) { return frDesc(d) + "." + (dead ? " CarryCare affiche le dossier d'une personne décédée en lecture seule, sans enregistrement." : ""); }],
+      [/^Sharing: ([^.]+)\.$/, function (m, list) { return "Partagé : " + list.split(", ").map(frWord).join(", ") + "."; }],
+      [/^Shared by (.+) as caregiver\.$/, "Partagé par $1, proche aidant."],
+      [/^We couldn't load your (.+) right now\.$/, function (m, w) { return "Impossible de charger vos " + frWord(w) + " pour l'instant."; }],
+      [/^The demo sharing server could not create a link \((\d+)\)\.$/, "Le serveur de partage de démonstration n'a pas pu créer le lien ($1)."],
+      [/^The demo sharing server could not store your summary \((\d+)\)\.$/, "Le serveur de partage de démonstration n'a pas pu stocker votre résumé ($1)."],
+      [/^Signing in as (.+) \(synthetic data\)…$/, "Connexion en tant que $1 (données fictives)…"],
+      [/^([^:]{2,60}): (.+)$/, function (m, label, rest) { return FR[label] ? FR[label] + " : " + rest : null; }]
+    ];
+
+    function trFr(text) {
+      if (FR[text] !== undefined) return FR[text];
+      // Longer messages: translate sentence by sentence when every sentence is known.
+      var parts = text.split(/(?<=[.?!…])\s+(?=[A-Z✓])/);
+      if (parts.length > 1) {
+        var done = parts.map(function (s) { var t = trFr(s); return t === s ? null : t; });
+        if (done.every(function (t) { return t !== null; })) return done.join(" ");
+      }
+      for (var i = 0; i < FR_PATTERNS.length; i++) {
+        var p = FR_PATTERNS[i], m = p[0].exec(text);
+        if (!m) continue;
+        var out = typeof p[1] === "function" ? p[1].apply(null, m) : text.replace(p[0], p[1]);
+        if (out !== null && out !== undefined) return out;
+      }
+      return text;
+    }
+
+    var I18N_ATTRS = ["placeholder", "aria-label", "title", "label", "data-label"];
+    function translateNode(node) {
+      if (LANG !== "fr") return;
+      if (node.nodeType === 3) {
+        var parent = node.parentElement;
+        if (!parent || parent.closest("script, style, textarea, [data-i18n-skip]")) return;
+        var raw = node.nodeValue, core = raw.replace(/\s+/g, " ").trim();
+        if (!core) return;
+        if (parent.hasAttribute("data-fr")) { node.nodeValue = parent.getAttribute("data-fr"); return; }
+        var fr = trFr(core);
+        if (fr !== core) node.nodeValue = raw.match(/^\s*/)[0] + fr + raw.match(/\s*$/)[0];
+        return;
+      }
+      if (node.nodeType !== 1 || node.closest("[data-i18n-skip]")) return;
+      I18N_ATTRS.forEach(function (a) {
+        var v = node.getAttribute(a);
+        if (v) { var t = trFr(v.trim()); if (t !== v.trim()) node.setAttribute(a, t); }
+      });
+      var walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      var n; while ((n = walker.nextNode())) { if (n.nodeType === 3) translateNode(n); else if (n !== node) I18N_ATTRS.forEach(function (a) { var v = n.getAttribute(a); if (v) { var t = trFr(v.trim()); if (t !== v.trim()) n.setAttribute(a, t); } }); }
+    }
+
+    function startI18n() {
+      var btn = $("lang-btn");
+      btn.textContent = "";
+      btn.appendChild(el("span", { className: "lang-long", text: LANG === "fr" ? "English" : "Français" }));
+      btn.appendChild(el("span", { className: "lang-short", text: LANG === "fr" ? "EN" : "FR", attrs: { "aria-hidden": "true" } }));
+      btn.setAttribute("lang", LANG === "fr" ? "en" : "fr");
+      btn.setAttribute("aria-label", LANG === "fr" ? "Switch to English" : "Afficher en français");
+      btn.addEventListener("click", function () {
+        try { localStorage.setItem("carrycare-lang", LANG === "fr" ? "en" : "fr"); } catch (e) { /* storage blocked */ }
+        location.reload();
+      });
+      if (LANG !== "fr") return;
+      document.documentElement.lang = "fr-CA";
+      document.title = "CarryCare | " + FR["Check in at any clinic without a clipboard"];
+      translateNode(document.body);
+      new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+          if (m.type === "characterData") translateNode(m.target);
+          else if (m.type === "attributes") translateNode(m.target);
+          else m.addedNodes.forEach(translateNode);
+        });
+      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS });
+    }
+    startI18n();
+
+
     function enc(value) { return encodeURIComponent(value); }
     function firstCode(cc) { return cc && cc.coding && cc.coding[0] ? cc.coding[0].code : ""; }
     function hasCode(cc, code) { return !!(cc && cc.coding && cc.coding.some(function (c) { return c.code === code; })); }
@@ -631,8 +937,8 @@
       var d = parseDate(value);
       if (!d) return "";
       if (/^\d{4}$/.test(value)) return String(d.getFullYear());
-      if (/^\d{4}-\d{2}$/.test(value)) return d.toLocaleDateString(undefined, { year: "numeric", month: "short" });
-      return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+      if (/^\d{4}-\d{2}$/.test(value)) return d.toLocaleDateString(LOCALE(), { year: "numeric", month: "short" });
+      return d.toLocaleDateString(LOCALE(), { year: "numeric", month: "short", day: "numeric" });
     }
     function timeOf(value) { var d = parseDate(value); return d ? d.getTime() : 0; }
     function byNewest(dateFn) { return function (a, b) { return timeOf(dateFn(b)) - timeOf(dateFn(a)); }; }
@@ -652,7 +958,7 @@
     function fmtNumber(n) {
       if (typeof n !== "number" || !isFinite(n)) return String(n);
       var digits = Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2;
-      return n.toLocaleString(undefined, { maximumFractionDigits: digits });
+      return n.toLocaleString(LOCALE(), { maximumFractionDigits: digits });
     }
 
     // Converts UCUM unit codes into units people recognise.
@@ -869,6 +1175,9 @@
       renderConditions(app.data.conditions);
       renderMedications(app.data.medications);
       renderImmunizations(app.data.immunizations);
+      setupWhatsNew(pid);
+      app.caregiver = loadCaregiver();
+      applyCaregiver();
       setupForm("details", pid, recordDetails(app.patient));
       setupForm("intake", pid);
       renderCardContact();
@@ -877,6 +1186,136 @@
       $("status").classList.add("done");
       if (app.sessionExpired) showSessionEnded();
     }
+
+    // ------------------------------------------------------------------
+    // What's new: changes since the patient last opened CarryCare on this
+    // device, or the latest months of the record. The time of the last visit
+    // is kept in localStorage; within one session the earlier value is reused.
+    // ------------------------------------------------------------------
+    var DAY = 864e5;
+
+    function setupWhatsNew(pid) {
+      var key = "carrycare-lastseen-" + pid, prev = "";
+      try {
+        var inSession = sessionStorage.getItem(key + "-prev");
+        if (inSession === null) {
+          prev = localStorage.getItem(key) || "";
+          sessionStorage.setItem(key + "-prev", prev);
+          localStorage.setItem(key, new Date().toISOString());
+        } else { prev = inSession; }
+      } catch (e) { prev = ""; }
+      app.lastSeen = prev || null;
+      var select = $("whatsnew-since");
+      clear(select);
+      if (app.lastSeen) select.appendChild(new Option("Since I last opened CarryCare", "last"));
+      select.appendChild(new Option("Latest 3 months of my record", "3m"));
+      select.appendChild(new Option("Latest 12 months of my record", "12m"));
+      select.value = app.lastSeen && newItems(timeOf(app.lastSeen)).length ? "last" : "12m";
+      select.addEventListener("change", renderWhatsNew);
+      renderWhatsNew();
+    }
+
+    // Newest date anywhere in the record, so record-relative ranges work even
+    // when the sandbox data stops years ago.
+    function newestRecordTime() {
+      var d = app.data, times = [];
+      d.results.rows.forEach(function (r) { times.push(timeOf(r.date)); });
+      d.conditions.current.forEach(function (c) { times.push(timeOf(c.date)); });
+      d.medications.current.forEach(function (m) { times.push(timeOf(m.date)); });
+      d.immunizations.items.forEach(function (i) { times.push(timeOf(i.date)); });
+      return Math.max.apply(null, times.concat([0]));
+    }
+
+    function newItems(since) {
+      var d = app.data, out = [];
+      d.results.rows.forEach(function (r) { if (timeOf(r.date) > since) out.push({ kind: "Result", t: timeOf(r.date), text: r.name + ": " + r.value.text, flag: r.flag, date: r.date }); });
+      d.conditions.current.forEach(function (c) { if (timeOf(c.date) > since) out.push({ kind: "Condition", t: timeOf(c.date), text: c.name, date: c.date }); });
+      d.medications.current.forEach(function (m) { if (timeOf(m.date) > since) out.push({ kind: "Medication", t: timeOf(m.date), text: m.name, date: m.date }); });
+      d.immunizations.items.forEach(function (i) { if (timeOf(i.date) > since) out.push({ kind: "Vaccine", t: timeOf(i.date), text: i.name, date: i.date }); });
+      return out.sort(function (a, b) { return b.t - a.t; });
+    }
+
+    var NEW_SHOWN = 10;
+    function renderWhatsNew() {
+      var mode = $("whatsnew-since").value, newest = newestRecordTime(), since;
+      if (mode === "last" && app.lastSeen) since = timeOf(app.lastSeen);
+      else since = newest - (mode === "3m" ? 91 : 365) * DAY;
+      app.newSince = since;
+      var items = newItems(since), note = $("whatsnew-note"), body = clear($("whatsnew-body"));
+      if (mode === "last") {
+        note.textContent = items.length
+          ? items.length + " update" + (items.length === 1 ? "" : "s") + " since you last opened CarryCare on " + fmtDate(app.lastSeen) + "."
+          : "Nothing has changed since you last opened CarryCare on " + fmtDate(app.lastSeen) + ".";
+      } else {
+        var range = newest ? fmtDate(new Date(since).toISOString()) + " to " + fmtDate(new Date(newest).toISOString()) : "";
+        note.textContent = (!app.lastSeen ? "This is your first visit on this device. Next time, CarryCare will show what's changed since today. " : "") +
+          (range ? "Showing the latest " + (mode === "3m" ? "3" : "12") + " months of your record (" + range + ")." : "");
+      }
+      if (!items.length) {
+        body.appendChild(el("p", { className: "muted", text: mode === "last" ? "Choose a range above to see the latest part of your record." : "No new items in this range." }));
+      } else {
+        body.appendChild(itemList(items.slice(0, NEW_SHOWN), function (i) {
+          return [el("span", { className: "new-kind", text: i.kind }), el("span", { className: "item-title", text: i.text }),
+            i.flag ? el("span", { className: "badge badge-" + i.flag.kind, text: i.flag.label }) : null,
+            el("span", { className: "sub", text: fmtDate(i.date) })];
+        }));
+        if (items.length > NEW_SHOWN) body.appendChild(el("p", { className: "hint", text: "And " + (items.length - NEW_SHOWN) + " more. New results are marked New in Recent results." }));
+      }
+      renderResults(app.data.results);
+    }
+
+    // ------------------------------------------------------------------
+    // Caregiver mode: a parent, guardian or legal representative manages the
+    // record for someone else. It labels the pass, PDFs and shared files so
+    // the clinic knows a caregiver sent them. Saved in this browser only.
+    // ------------------------------------------------------------------
+    function caregiverKey() { return "carrycare-caregiver-" + app.client.patient.id; }
+    function loadCaregiver() {
+      try { var c = JSON.parse(localStorage.getItem(caregiverKey()) || "null"); return c && c.name ? c : null; } catch (e) { return null; }
+    }
+    function caregiverText() { return app.caregiver ? app.caregiver.name + (app.caregiver.relationship ? " (" + app.caregiver.relationship + ")" : "") : ""; }
+
+    function applyCaregiver() {
+      var on = !!app.caregiver, who = formatName(app.patient) || "this person";
+      $("caregiver-banner").hidden = !on;
+      $("caregiver-open").hidden = on || !!app.deceased;
+      $("pass-by").hidden = !on;
+      if (on) {
+        $("caregiver-text").textContent = "Caregiver mode: " + caregiverText() + " is managing " + who + "'s record.";
+        $("pass-by-name").textContent = caregiverText();
+      }
+    }
+
+    $("caregiver-open").addEventListener("click", function () {
+      $("caregiver-panel").hidden = false;
+      $("cg-name").focus();
+    });
+    $("cg-cancel").addEventListener("click", function () { $("caregiver-panel").hidden = true; $("cg-error").textContent = ""; });
+    $("cg-start").addEventListener("click", function () {
+      var name = $("cg-name").value.trim(), rel = $("cg-relationship").value.trim();
+      if (!name) { $("cg-error").textContent = "Enter your name."; $("cg-name").focus(); return; }
+      app.caregiver = { name: name.slice(0, 80), relationship: rel.slice(0, 60) };
+      try { localStorage.setItem(caregiverKey(), JSON.stringify(app.caregiver)); } catch (e) { /* storage blocked */ }
+      $("caregiver-panel").hidden = true; $("cg-error").textContent = "";
+      applyCaregiver();
+      setStatus("Caregiver mode is on.");
+    });
+    $("cg-stop").addEventListener("click", function () {
+      app.caregiver = null;
+      try { localStorage.removeItem(caregiverKey()); } catch (e) { /* storage blocked */ }
+      applyCaregiver();
+      setStatus("Caregiver mode is off.");
+    });
+
+    // "Share with family instead": a 7-day link with the sections a family
+    // member or caregiver usually needs, including the emergency contact.
+    $("share-family").addEventListener("click", function () {
+      var keep = ["allergies", "medications", "conditions", "details"];
+      document.querySelectorAll('input[name="share"]').forEach(function (i) { i.checked = keep.indexOf(i.value) >= 0; });
+      $("share-expiry").value = "604800-family";
+      updatePassValid();
+      createHealthLink();
+    });
 
     // Runs one FHIR search, following up to MAX_PAGES pages, and returns
     // { ok, items }. A failed search returns ok: false so the page can say
@@ -1171,7 +1610,7 @@
       box.hidden = false;
       $("conditions-title").textContent = "Conditions as last recorded";
       $("medications-title").textContent = "Medications as last recorded";
-      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section"].forEach(function (id) { $(id).hidden = true; });
+      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "caregiver-open", "caregiver-panel"].forEach(function (id) { $(id).hidden = true; });
     }
 
     // Allergy banner: words and an icon-free text label, so meaning never depends on colour.
@@ -1194,7 +1633,7 @@
       allergies.current.forEach(function (a, i) {
         if (i) box.appendChild(document.createTextNode(" · "));
         var detail = a.reaction ? " (" + a.reaction + ")" : "";
-        box.appendChild(el("span", { text: a.name + detail + (a.high ? " – high risk" : "") }));
+        box.appendChild(el("span", { text: a.name + detail + (a.high ? (LANG === "fr" ? " – risque élevé" : " – high risk") : "") }));
       });
     }
 
@@ -1242,6 +1681,7 @@
         var resultCell = el("td", { attrs: { "data-label": "Result" } }, [r.value.text]);
         if (r.flag) resultCell.appendChild(el("span", { className: "badge badge-" + r.flag.kind, text: r.flag.label }));
         if (r.preliminary) resultCell.appendChild(el("span", { className: "badge badge-neutral", text: "Preliminary" }));
+        if (app.newSince && r.date && timeOf(r.date) > app.newSince) resultCell.appendChild(el("span", { className: "badge badge-new", text: "New" }));
 
         var dateCell = el("td", { attrs: { "data-label": "Date" } }, [fmtDate(r.date) || "No date"]);
         if (r.date && Date.now() - timeOf(r.date) > 365 * 24 * 3600 * 1000) dateCell.appendChild(el("span", { className: "sub", text: "Over a year old" }));
@@ -1445,7 +1885,7 @@
       // (a word and a tick, not only a colour).
       $(form.saveId).addEventListener("click", function () {
         clearTimeout(timer);
-        var time = new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        var time = new Date().toLocaleTimeString(LOCALE(), { hour: "numeric", minute: "2-digit" });
         if (saveForm(name, pid)) {
           note.className = "hint save-note ok";
           note.textContent = "✓ Saved in this browser at " + time + ". Only you can see it until you share it in a QR code.";
@@ -1516,7 +1956,8 @@
       else if (age) who += " (" + age + ")";
       p.line(who, { bold: true });
       if (died) p.line("This person has died. Medications and conditions are shown as they were last recorded and may not have been updated.", { size: 9.5 });
-      p.line("Prepared " + new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) +
+      if (app.caregiver) p.line("Prepared by caregiver " + caregiverText() + ", on behalf of the patient.", { size: 9.5, bold: true });
+      p.line("Prepared " + new Date().toLocaleString(LOCALE(), { dateStyle: "medium", timeStyle: "short" }) +
         " with " + APP_NAME + ". Synthetic sandbox data, not for clinical use.", { size: 9 });
       p.gap(6);
     }
@@ -1541,6 +1982,10 @@
     // Readable PDF of the chosen record sections (CMS "FHIR-rendered PDF", LOINC 60591-5).
     // Pass parts ({ details, intake }) to add the patient's forms at the end (used for Download PDF).
     function buildSummaryPdf(chosen, parts) {
+      pdfEnglish = true;
+      try { return buildSummaryPdfInner(chosen, parts); } finally { pdfEnglish = false; }
+    }
+    function buildSummaryPdfInner(chosen, parts) {
       var d = app.data, p = newPdf(), has = function (k) { return chosen.indexOf(k) >= 0; };
       pdfHeader(p, "Health summary");
       if (has("allergies")) pdfList(p, "Allergies", d.allergies.current,
@@ -1565,6 +2010,10 @@
     // Patient-written note (CMS "Patient Story PDF", LOINC 51855-5) with the
     // personal details and/or check-in details the patient chose to share.
     function buildPatientNotePdf(parts) {
+      pdfEnglish = true;
+      try { return buildPatientNotePdfInner(parts); } finally { pdfEnglish = false; }
+    }
+    function buildPatientNotePdfInner(parts) {
       var p = newPdf();
       pdfHeader(p, "Patient-reported details");
       p.line("Written by the patient in place of paper forms. Not verified against the official record.", { size: 9 });
@@ -1609,6 +2058,7 @@
         if (app.client && app.client.patient.id) {
           localStorage.removeItem(formKey("intake", app.client.patient.id));
           localStorage.removeItem(formKey("details", app.client.patient.id));
+          localStorage.removeItem("carrycare-caregiver-" + app.client.patient.id);
           localStorage.removeItem("carrycare-questions-" + app.client.patient.id);   // older versions
         }
       } catch (e) { /* storage unavailable */ }
@@ -1678,7 +2128,7 @@
       });
       if (dataKeys.length) {
         entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "60591-5", "Patient summary Document",
-          "Health summary from " + APP_NAME, pdfBase64(buildSummaryPdf(dataKeys))) });
+          "Health summary from " + APP_NAME + (app.caregiver ? ", shared by caregiver " + caregiverText() : ""), pdfBase64(buildSummaryPdf(dataKeys))) });
       }
       // Patient-written forms go in one Patient Note PDF.
       var parts = {}, noteIncluded = [];
@@ -1688,7 +2138,7 @@
       });
       if (noteIncluded.length) {
         entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "51855-5", "Patient Note",
-          "Details reported by the patient", pdfBase64(buildPatientNotePdf(parts))) });
+          app.caregiver ? "Details reported by caregiver " + caregiverText() : "Details reported by the patient", pdfBase64(buildPatientNotePdf(parts))) });
       }
       var json = JSON.stringify({ resourceType: "Bundle", type: "collection", timestamp: new Date().toISOString(), entry: entries });
       // Point references to the patient at the Patient entry inside this bundle.
@@ -1727,7 +2177,8 @@
           .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
           .encrypt(keyBytes);
 
-        var exp = Math.floor(Date.now() / 1000) + Number($("share-expiry").value);
+        var exp = Math.floor(Date.now() / 1000) + parseInt($("share-expiry").value, 10);
+        app.shareForFamily = /-family$/.test($("share-expiry").value);
         status.textContent = "Hosting the encrypted file…";
         var created = await fetch(SHL_API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ exp: exp }) });
         if (!created.ok) throw new Error("The demo sharing server could not create a link (" + created.status + "). Please try again later.");
@@ -1768,7 +2219,11 @@
       $("share-link").parentNode.hidden = false;
       $("stop-btn").hidden = false;
       var labels = chosen.filter(function (k) { return (k !== "intake" && k !== "details") || noteIncluded.indexOf(k) >= 0; }).map(function (k) { return SECTION_LABELS[k]; });
-      $("share-summary").textContent = "Sharing: " + labels.join(", ") + ". Show this code at the front desk, or copy the link into the clinic's online check-in. Anyone who has the code or link can open it until it expires.";
+      $("share-summary").textContent = "Sharing: " + labels.join(", ") + ". " +
+        (app.shareForFamily ? "Send this link to a family member or caregiver you trust. It works for 7 days, and you can stop sharing at any time."
+                            : "Show this code at the front desk, or copy the link into the clinic's online check-in. Anyone who has the code or link can open it until it expires.") +
+        (app.caregiver ? " Shared by " + caregiverText() + " as caregiver." : "");
+      $("copy-btn").textContent = app.shareForFamily ? "Copy link to send" : "Copy link for online check-in";
       var holder = clear($("qr"));
       holder.hidden = false;
       new QRCode(holder, { text: link, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.L });
@@ -1791,7 +2246,7 @@
         var left = exp * 1000 - Date.now();
         if (left <= 0) { endShare("This QR code has expired. Create a new one when you need it."); return; }
         if (left > 3600 * 1000) {
-          box.textContent = "Works until " + new Date(exp * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+          box.textContent = "Works until " + new Date(exp * 1000).toLocaleString(LOCALE(), { dateStyle: "medium", timeStyle: "short" });
         } else {
           var m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
           box.textContent = "Expires in " + m + ":" + (s < 10 ? "0" : "") + s;
@@ -1852,7 +2307,7 @@
 
     // The pass shows how long the next QR code will work.
     function updatePassValid() {
-      var secs = Number($("share-expiry").value);
+      var secs = parseInt($("share-expiry").value, 10);
       $("pass-valid").textContent = secs < 3600 ? Math.round(secs / 60) + " min" : secs < 86400 * 2.5 ? Math.round(secs / 3600) + " hours" : Math.round(secs / 86400) + " days";
     }
     $("share-expiry").addEventListener("change", updatePassValid);
@@ -1871,6 +2326,7 @@
     $("checkin-btn").addEventListener("click", function () {
       document.querySelectorAll('input[name="share"]').forEach(function (i) { i.checked = true; });
       $("share-expiry").value = "900";
+      app.shareForFamily = false;
       updatePassValid();
       $("share-section").scrollIntoView({ behavior: "smooth", block: "start" });
       createHealthLink();
