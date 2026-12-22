@@ -142,7 +142,6 @@
     .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 3rem; align-items: center; }
     .hero h1 { font-size: clamp(2rem, 1.3rem + 2.6vw, 3.25rem); line-height: 1.08; letter-spacing: -.02em; max-width: 15ch; }
     .hero .lead { font-size: 1.2rem; color: var(--muted); max-width: 36rem; margin: 1.1rem 0 1.6rem; }
-    .hero-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
     @media (max-width: 860px) { .hero { grid-template-columns: 1fr; gap: 2rem; } .hero-art { max-width: 24rem; } }
 
     .steps { list-style: none; margin: 3rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1.5rem; counter-reset: step; }
@@ -152,7 +151,7 @@
     .steps span { color: var(--muted); }
 
     .panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 1.25rem 1.4rem; }
-    .patient-chooser { margin-top: 3rem; }
+    .patient-chooser { margin-top: 1.75rem; }
     .chooser-row { display: flex; flex-wrap: wrap; gap: .75rem 1rem; }
     .chooser-row .field { flex: 1 1 14rem; }
     .chooser-row .chooser-select { flex: 2 1 22rem; }
@@ -453,10 +452,24 @@
           <div>
             <h1 id="welcome-title">One health summary, checked by you, ready to share</h1>
             <p class="lead">CarryCare brings your allergies, conditions, medications, vaccines and results together from your health record. Check the list, mark what has changed, and share an up-to-date copy with a clinic, or with family when they need it. No paper forms.</p>
-            <div class="hero-actions">
-              <a class="btn btn-primary" href="./launch.html?demo=1" id="demo-main">Try the demo patient</a>
-              <a class="btn" href="./launch.html?picker=1">Search all sandbox patients</a>
-            </div>
+            <!-- Patient dropdown: demo patients first, then every realistic synthetic
+                 patient on the sandbox, loaded live from its open FHIR server -->
+            <section class="panel patient-chooser" aria-labelledby="chooser-title">
+              <h2 id="chooser-title">Choose a patient to explore</h2>
+              <div class="chooser-row">
+                <div class="field">
+                  <label for="patient-filter">Search by name</label>
+                  <input id="patient-filter" type="search" autocomplete="off" placeholder="For example: Abbott" aria-describedby="patient-count">
+                </div>
+                <div class="field chooser-select">
+                  <label for="patient-select">Patient</label>
+                  <select id="patient-select" aria-describedby="patient-about"></select>
+                </div>
+              </div>
+              <p class="hint" id="patient-count" role="status" aria-live="polite">Loading sandbox patients…</p>
+              <p id="patient-about" class="patient-about"></p>
+              <p style="margin-bottom:0;"><a class="btn btn-primary" id="patient-go" href="./launch.html?demo=1">Sign in as this patient</a></p>
+            </section>
           </div>
           <div class="hero-art" role="img" aria-label="Example of a CarryCare check-in pass with a QR code and a 15-minute countdown">
             <div class="pass" aria-hidden="true">
@@ -473,25 +486,6 @@
           <li><strong>Check it's right</strong><span>Mark medicines you've stopped or take differently, confirm your allergies, and add anything missing.</span></li>
           <li><strong>Share it safely</strong><span>A QR code for the clinic, or a link for people you trust. Links expire, and you can withdraw access at any time.</span></li>
         </ol>
-
-        <!-- Patient dropdown: demo patients first, then every realistic synthetic
-             patient on the sandbox, loaded live from its open FHIR server -->
-        <section class="panel patient-chooser" aria-labelledby="chooser-title">
-          <h2 id="chooser-title">Choose a patient to explore</h2>
-          <div class="chooser-row">
-            <div class="field">
-              <label for="patient-filter">Search by name</label>
-              <input id="patient-filter" type="search" autocomplete="off" placeholder="For example: Abbott" aria-describedby="patient-count">
-            </div>
-            <div class="field chooser-select">
-              <label for="patient-select">Patient</label>
-              <select id="patient-select" aria-describedby="patient-about"></select>
-            </div>
-          </div>
-          <p class="hint" id="patient-count" role="status" aria-live="polite">Loading sandbox patients…</p>
-          <p id="patient-about" class="patient-about"></p>
-          <p style="margin-bottom:0;"><a class="btn btn-primary" id="patient-go" href="./launch.html?demo=1">Sign in as this patient</a></p>
-        </section>
 
         <ul class="standards" aria-label="Built on open standards">
           <li>SMART on FHIR</li>
@@ -980,13 +974,6 @@
     var SAFE_PATIENT_ID = /^[A-Za-z0-9\-.]{1,64}$/;
     var DEMO = (Array.isArray(window.CARRYCARE_DEMO_PATIENTS) ? window.CARRYCARE_DEMO_PATIENTS : [])
       .filter(function (p) { return p && SAFE_PATIENT_ID.test(String(p.id || "")); });
-    function renderDemoButton() {
-      if (!DEMO.length) return;
-      var featured = DEMO.filter(function (p) { return p.featured; })[0] || DEMO[0];
-      $("demo-main").textContent = "Try the demo patient: " + (featured.name || "demo");
-    }
-    renderDemoButton();
-
     // ------------------------------------------------------------------
     // Patient dropdown. Requests every realistic synthetic patient from the
     // sandbox's open FHIR server (Patient?_tag=synthea-5-2019, which leaves
@@ -1089,7 +1076,7 @@
       var others = list.filter(function (p) { return demoIds.indexOf(p.id) < 0; }).length;
       $("patient-count").textContent = (DEMO.length + others) + " patients: " + DEMO.length + " demo patients and " + others + " more synthetic sandbox patients. Type a name to narrow the list.";
     }, function () {
-      $("patient-count").textContent = "Couldn't load the full sandbox list right now, so only the demo patients are shown. You can still use Search all sandbox patients.";
+      $("patient-count").textContent = "Couldn't load the full sandbox list right now, so only the demo patients are shown. To pick another patient, use the sandbox's own login list (link below).";
     });
     }
 

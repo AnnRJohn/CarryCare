@@ -18,14 +18,14 @@ A patient-facing SMART on FHIR app that gives patients **one health summary, che
 
 **Quick check (about one minute):**
 
-1. Open `https://annrjohn.github.io/CarryCare/`, select **Try the demo patient: Mrs. Reyna Ziemann**, then **Approve** on the sandbox screen.
+1. Open `https://annrjohn.github.io/CarryCare/`, under **Choose a patient to explore** keep **Mrs. Reyna Ziemann (featured)** and select **Sign in as this patient**, then **Approve** on the sandbox screen.
 2. Look for **Health summary for Reyna Ziemann** with the summary counts and allergy banner under it. That's how you know you're in.
 3. Select **Check in now** in the top bar. A QR code appears with **Expires in 14:59** counting down.
 
 Full walkthrough:
 
 1. Open the first URL above. The start page shows **One health summary, checked by you, ready to share**.
-2. Select **Try the demo patient: Mrs. Reyna Ziemann**. The page shows "Starting patient sign-in…" and redirects to the sandbox. Because the demo patient is set in the launch, the sandbox skips its patient login.
+2. Under **Choose a patient to explore**, keep **Mrs. Reyna Ziemann (featured)** selected and select **Sign in as this patient**. The page shows "Starting patient sign-in…" and redirects to the sandbox. Because the demo patient is set in the launch, the sandbox skips its patient login.
 3. On **Authorize App Launch**, review the requested permissions and select **Approve**.
 4. The browser returns to `index.html`. **Success:** the page shows **Health summary for Reyna Ziemann**, an allergy alert, **Recent results**, and a **Check-in pass** with **Create QR code**.
 5. In **Review my list**, mark one medication **Stopped** and one allergy **Not allergic**, add a medicine under **Add a medicine you take that isn't listed**, and select **Save my review**. The counter shows how many items are reviewed, and **Current medications** and the allergy alert now show your answers ("You stopped this", "[added by you]").
