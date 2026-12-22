@@ -195,11 +195,10 @@
     .status-region.done { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; }
     .sample-qr { width: 11.5rem; height: 11.5rem; display: block; border-radius: 10px; }
 
-    .dash { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.25rem; align-items: start; }
+    .dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
     .dash-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-width: 0; }
     .dash-rail { min-width: 0; }
-    @media (min-width: 1061px) and (min-height: 820px) { .dash-rail { position: sticky; top: 5rem; } }
-    @media (max-width: 1060px) { .dash { grid-template-columns: minmax(0, 1fr); } .dash-rail { order: -1; } }
+    /* The check-in pass comes last, after everything the patient checks and fills in. */
 
     .section { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 1.25rem 1.4rem; }
     .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
@@ -542,9 +541,9 @@
             <li><a href="#results-section">Results</a></li>
             <li><a href="#conditions-section">Conditions</a></li>
             <li><a href="#medications-section">Medications</a></li>
-            <li><a href="#review-section">Review my list</a></li>
             <li><a href="#immunizations-section">Vaccines</a></li>
             <li><a href="#care-section">Care team</a></li>
+            <li><a href="#review-section">Review my list</a></li>
             <li><a href="#details-section">My details</a></li>
             <li><a href="#intake-section">Check-in form</a></li>
             <li><a href="#share-section">Check-in pass</a></li>
@@ -583,6 +582,16 @@
               <div id="medications-body"></div>
             </section>
 
+            <section class="section not-card" id="immunizations-section" aria-labelledby="immunizations-title">
+              <h2 id="immunizations-title">Vaccines</h2>
+              <div id="immunizations-body"></div>
+            </section>
+
+            <section class="section" id="care-section" aria-labelledby="care-title">
+              <h2 id="care-title">Care team &amp; clinics</h2>
+              <div id="care-body"></div>
+            </section>
+
             <!-- Review my list: the patient confirms or corrects medications and allergies -->
             <section class="section not-card no-print" id="review-section" aria-labelledby="review-title">
               <div class="section-head"><h2 id="review-title">Review my list</h2><span class="badge badge-neutral" id="review-progress" hidden></span></div>
@@ -605,16 +614,6 @@
                 <button class="btn btn-primary" type="button" id="review-save">Save my review</button>
                 <p class="hint save-note" id="review-saved" role="status"></p>
               </div>
-            </section>
-
-            <section class="section not-card" id="immunizations-section" aria-labelledby="immunizations-title">
-              <h2 id="immunizations-title">Vaccines</h2>
-              <div id="immunizations-body"></div>
-            </section>
-
-            <section class="section" id="care-section" aria-labelledby="care-title">
-              <h2 id="care-title">Care team &amp; clinics</h2>
-              <div id="care-body"></div>
             </section>
 
             <section class="section card-only" aria-label="Emergency contact">
