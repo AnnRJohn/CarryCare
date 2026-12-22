@@ -139,6 +139,10 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 | Ahead-of-time check-in | **Copy link for online check-in** with the 48-hour option. |
 | `U` flag (link resolves directly to one file) | **Not yet.** The free demo server only supports the standard manifest flow, so the link has no flag. The CMS reference scanner (`CMSgov/kill-the-clipboard-qr-code-reader`) reads both flows. |
 
+**What works now:** choosing what to share; QR codes that expire after 15 minutes, 48 hours or 7 days, with a live countdown; **Stop sharing now**; a copy-link button for online check-in; **Share with family instead** with caregiver labelling; the patient's Review my list answers included as patient-reported resources; a readable PDF alongside the FHIR data. Scanning the QR code with a phone opens the shared summary in a SMART Health Link viewer.
+
+**Planned improvements:** identity verification before sharing (a real Kill the Clipboard app verifies identity at IAL2/AAL2); the `U` flag, which needs a sharing server that supports it; a production sharing server in place of the public demo; and combining records from more than one health system into one reconciled summary.
+
 ## Files
 
 | File | Purpose |
