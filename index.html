@@ -3,145 +3,272 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CarryCare | Prepare, print and share your health summary</title>
-  <meta name="description" content="CarryCare helps patients prepare for a visit with a new doctor and share only the health information they choose by QR code.">
+  <title>CarryCare | Check in at any clinic without a clipboard</title>
+  <meta name="description" content="CarryCare brings your health record and a digital check-in form together, and lets you check in at any clinic by showing an expiring QR code.">
+  <meta name="theme-color" content="#0F3D3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"></script>
   <script src="demo-patients.js"></script>
   <style>
+    /* ---------------------------------------------------------------
+       CarryCare design tokens
+       Spruce: brand and app bar. Lagoon: actions and links.
+       Glacier: app background. Pollen: only the check-in moment
+       (the boarding pass and the "Check in now" button).
+       Type: Atkinson Hyperlegible, made for low-vision readers.
+       --------------------------------------------------------------- */
     :root {
-      --bg: #f5f7fa; --surface: #ffffff; --ink: #18202e; --muted: #4c5566; --line: #d6dbe3;
-      --accent: #1c5bb8; --accent-ink: #ffffff; --accent-soft: #e7effb;
-      --danger: #a11d18; --danger-soft: #fdecea; --warn: #6f4500; --warn-soft: #fff3d1;
-      --ok: #1b6636; --ok-soft: #e5f3e9; --radius: 12px; --focus: #1c5bb8;
+      --spruce: #0F3D3E; --spruce-2: #17514F; --on-spruce: #FFFFFF; --on-spruce-muted: #BFD6D4;
+      --lagoon: #146C72; --lagoon-hover: #0F5A5F; --on-lagoon: #FFFFFF; --lagoon-soft: #DDEDEE;
+      --glacier: #EAF2F2; --paper: #FFFFFF; --paper-2: #F5F9F9;
+      --ink: #132526; --muted: #475C5D; --line: #CFDDDD; --line-strong: #8FA6A6;
+      --pollen: #F2C14E; --pollen-ink: #3A2C00;
+      --danger: #A3241B; --danger-soft: #FCEBE9; --warn: #7A4D00; --warn-soft: #FFF3D6;
+      --ok: #1C6B3A; --ok-soft: #E3F3E8;
+      --focus: #146C72;
+      --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --r-panel: 14px; --r-control: 10px; --r-pass: 22px;
+      --wrap: 76rem;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #12151a; --surface: #1c2027; --ink: #eef1f5; --muted: #b6bec9; --line: #353b46;
-        --accent: #8fb8ff; --accent-ink: #0c1626; --accent-soft: #1e2b42;
-        --danger: #ffb3ad; --danger-soft: #3b1a19; --warn: #ffd37d; --warn-soft: #382c10;
-        --ok: #93d8aa; --ok-soft: #173121; --focus: #8fb8ff;
+        --spruce: #0B2C2D; --spruce-2: #123D3D; --on-spruce-muted: #A9C6C4;
+        --lagoon: #6CCAD0; --lagoon-hover: #8AD7DC; --on-lagoon: #06292B; --lagoon-soft: #163738;
+        --glacier: #0B1516; --paper: #122122; --paper-2: #172A2B;
+        --ink: #E6EFEF; --muted: #A8BCBC; --line: #26403F; --line-strong: #4C6867;
+        --danger: #FFB1A8; --danger-soft: #3A1715; --warn: #FFD27A; --warn-soft: #352A10;
+        --ok: #95D9AB; --ok-soft: #142F1F; --focus: #6CCAD0;
       }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 1rem; line-height: 1.5; color: var(--ink); background: var(--bg); }
-    a { color: var(--accent); }
-    :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-    .skip-link { position: absolute; left: -999px; top: .5rem; background: var(--surface); padding: .5rem 1rem; z-index: 10; }
-    .skip-link:focus { left: .5rem; }
-    .demo-banner { background: var(--warn-soft); color: var(--warn); text-align: center; padding: .5rem 1rem; font-size: .9rem; border-bottom: 1px solid var(--line); }
-    .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
-    .topbar-inner { max-width: 62rem; margin: 0 auto; padding: .75rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
-    .brand { font-weight: 700; font-size: 1.2rem; display: flex; align-items: center; gap: .55rem; }
-    .brand-mark { width: 2.1rem; height: 2.1rem; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 1rem; }
-    .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
-    main { max-width: 62rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
-    .btn { font: inherit; font-size: .95rem; border-radius: 9px; padding: .55rem .95rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; }
-    .btn:hover { border-color: var(--muted); }
-    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-    .btn-link { border: 0; background: none; color: var(--accent); padding: .25rem 0; min-height: 0; text-decoration: underline; }
-    h1 { font-size: 1.55rem; margin: 0; line-height: 1.25; }
-    h2 { font-size: 1.15rem; margin: 0 0 .6rem; }
-    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.25rem; margin-top: 1rem; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; font-family: var(--font); font-size: 1.0625rem; line-height: 1.55; color: var(--ink); background: var(--glacier); }
+    a { color: var(--lagoon); text-underline-offset: .18em; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+    [hidden] { display: none !important; }
+    h1, h2, h3 { line-height: 1.2; margin: 0; }
+    h1 { font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem); letter-spacing: -.01em; }
+    h2 { font-size: 1.25rem; margin-bottom: .75rem; }
+    .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 1.25rem; }
     .muted { color: var(--muted); }
-    .small { font-size: .9rem; }
-    .hero { text-align: left; }
-    .hero p.lead { font-size: 1.1rem; max-width: 40rem; }
-    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; margin: 1.25rem 0; padding: 0; list-style: none; counter-reset: step; }
-    .steps li { background: var(--accent-soft); border-radius: var(--radius); padding: .85rem 1rem; counter-increment: step; }
-    .steps li::before { content: "Step " counter(step); display: block; font-size: .8rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
-    .patient-chooser { margin-top: 0; }
+    .small { font-size: .925rem; }
+    .hint { font-size: .9rem; color: var(--muted); font-weight: 400; }
+    .skip-link { position: absolute; left: -999px; top: .5rem; background: var(--paper); color: var(--ink); padding: .5rem 1rem; z-index: 20; }
+    .skip-link:focus { left: .5rem; }
+
+    /* Demo strip: honest about synthetic data, kept quiet */
+    .demo-banner { background: var(--spruce-2); color: var(--on-spruce-muted); font-size: .85rem; text-align: center; padding: .35rem 1rem; }
+
+    /* App bar */
+    .appbar { position: sticky; top: 0; z-index: 10; background: var(--spruce); color: var(--on-spruce); }
+    .appbar-inner { display: flex; align-items: center; gap: 1rem; min-height: 4rem; }
+    .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.2rem; color: var(--on-spruce); text-decoration: none; margin-right: auto; }
+    .brand svg { width: 2rem; height: 2rem; flex: none; }
+    .appnav { display: flex; gap: .25rem; }
+    .appnav a { color: var(--on-spruce-muted); text-decoration: none; padding: .5rem .7rem; border-radius: var(--r-control); font-size: .98rem; }
+    .appnav a:hover { color: var(--on-spruce); background: rgba(255,255,255,.08); }
+    .appbar :focus-visible { outline-color: var(--pollen); }
+    .appbar-actions { display: flex; align-items: center; gap: .5rem; }
+    @media (max-width: 860px) { .appnav { display: none; } }
+
+    /* Buttons */
+    .btn { font: inherit; font-size: 1rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 46px; padding: .55rem 1.1rem; border-radius: var(--r-control); border: 1.5px solid var(--line-strong); background: var(--paper); color: var(--ink); cursor: pointer; text-decoration: none; }
+    .btn:hover { border-color: var(--ink); }
+    .btn-primary { background: var(--lagoon); border-color: var(--lagoon); color: var(--on-lagoon); }
+    .btn-primary:hover { background: var(--lagoon-hover); border-color: var(--lagoon-hover); }
+    .btn-pollen { background: var(--pollen); border-color: var(--pollen); color: var(--pollen-ink); }
+    .btn-pollen:hover { background: #F6CF6E; border-color: #F6CF6E; }
+    .btn-quiet { background: transparent; border-color: rgba(255,255,255,.35); color: var(--on-spruce); }
+    .btn-quiet:hover { border-color: var(--on-spruce); }
+    .btn-link { border: 0; background: none; color: var(--lagoon); padding: .25rem 0; font: inherit; text-decoration: underline; cursor: pointer; }
+    .btn svg { width: 1.15em; height: 1.15em; flex: none; }
+
+    /* Account menu (Download PDF, emergency card, sign out) */
+    .menu { position: relative; }
+    .menu > summary { list-style: none; cursor: pointer; }
+    .menu > summary::-webkit-details-marker { display: none; }
+    .menu-panel { position: absolute; right: 0; top: calc(100% + .5rem); min-width: 15rem; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-panel); padding: .4rem; box-shadow: 0 16px 40px -18px rgba(9,40,41,.5); display: grid; gap: .15rem; }
+    .menu-panel .btn { justify-content: flex-start; border: 0; width: 100%; font-weight: 400; }
+    .menu-panel .btn:hover { background: var(--paper-2); }
+    .menu-panel hr { border: 0; border-top: 1px solid var(--line); margin: .3rem 0; width: 100%; }
+
+    /* ---------------- Landing (signed out) ---------------- */
+    .landing { padding: 2.5rem 0 3rem; }
+    .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 3rem; align-items: center; }
+    .hero h1 { font-size: clamp(2rem, 1.3rem + 2.6vw, 3.25rem); line-height: 1.08; letter-spacing: -.02em; max-width: 15ch; }
+    .hero .lead { font-size: 1.2rem; color: var(--muted); max-width: 36rem; margin: 1.1rem 0 1.6rem; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+    @media (max-width: 860px) { .hero { grid-template-columns: 1fr; gap: 2rem; } .hero-art { max-width: 24rem; } }
+
+    .steps { list-style: none; margin: 3rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem; counter-reset: step; }
+    .steps li { counter-increment: step; padding-top: 1rem; border-top: 3px solid var(--spruce); }
+    .steps li::before { content: counter(step); display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--spruce); color: var(--on-spruce); font-weight: 700; margin-bottom: .6rem; }
+    .steps strong { display: block; font-size: 1.1rem; margin-bottom: .2rem; }
+    .steps span { color: var(--muted); }
+
+    .panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 1.25rem 1.4rem; }
+    .patient-chooser { margin-top: 3rem; }
     .chooser-row { display: flex; flex-wrap: wrap; gap: .75rem 1rem; }
     .chooser-row .field { flex: 1 1 14rem; }
     .chooser-row .chooser-select { flex: 2 1 22rem; }
     .chooser-row select, .chooser-row input { width: 100%; }
     .patient-about { color: var(--muted); min-height: 1.5em; }
-    .deceased-notice { border-width: 2px; }
-    .deceased-notice p { margin: .25rem 0 0; }
-    .patient { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
-    .avatar { width: 3rem; height: 3rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 1.1rem; flex: none; }
-    .facts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .35rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .95rem; }
-    .facts strong { color: var(--ink); font-weight: 600; }
-    .alert { border-radius: var(--radius); padding: .8rem 1rem; margin-top: 1rem; border: 1px solid; }
+
+    .standards { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 2rem 0 .5rem; }
+    .standards li { border: 1px solid var(--line-strong); border-radius: 999px; padding: .25rem .8rem; font-size: .9rem; color: var(--muted); background: var(--paper); }
+
+    /* ---------------- Record (signed in) ---------------- */
+    .patient-band { background: var(--spruce); color: var(--on-spruce); padding: 1.75rem 0 4.5rem; }
+    .patient { display: flex; gap: 1.1rem; align-items: center; flex-wrap: wrap; }
+    .avatar { width: 4rem; height: 4rem; border-radius: 50%; background: var(--pollen); color: var(--pollen-ink); display: grid; place-items: center; font-weight: 700; font-size: 1.35rem; flex: none; }
+    .patient h1 { color: var(--on-spruce); }
+    .facts { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: .45rem 0 0; padding: 0; list-style: none; color: var(--on-spruce-muted); font-size: .98rem; }
+    .facts strong { color: var(--on-spruce); font-weight: 700; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1px; margin: 1.5rem 0 0; padding: 0; list-style: none; background: rgba(255,255,255,.14); border-radius: var(--r-panel); overflow: hidden; }
+    .tile { background: var(--spruce); padding: .8rem 1.1rem; }
+    .tile-label { display: block; font-size: .88rem; color: var(--on-spruce-muted); }
+    .tile-value { display: block; font-size: 1.6rem; font-weight: 700; color: var(--on-spruce); }
+    .tile-value.text-value { font-size: 1rem; padding-top: .35rem; }
+
+    .record-body { margin-top: -3rem; padding-bottom: 3rem; }
+    .alert { border-radius: var(--r-panel); padding: .9rem 1.1rem; margin: 0 0 1rem; border: 1.5px solid; background: var(--paper); }
     .alert-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
     .alert-warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
-    .alert-neutral { background: var(--surface); color: var(--ink); border-color: var(--line); }
+    .alert-neutral { color: var(--ink); border-color: var(--line); }
     .alert strong { font-weight: 700; }
-    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
-    .tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem 1rem; }
-    .tile-label { font-size: .85rem; color: var(--muted); display: block; }
-    .tile-value { font-size: 1.55rem; font-weight: 700; display: block; }
-    .tile-value.text-value { font-size: 1rem; padding-top: .3rem; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 0 1rem; }
-    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-    caption { text-align: left; color: var(--muted); font-size: .9rem; padding-bottom: .4rem; }
-    th, td { text-align: left; padding: .6rem .5rem; border-top: 1px solid var(--line); vertical-align: top; }
-    thead th { border-top: 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
-    tbody th { font-weight: 600; }
-    .sub { display: block; font-size: .85rem; color: var(--muted); }
-    .badge { display: inline-block; font-size: .78rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; margin-left: .35rem; border: 1px solid; white-space: nowrap; }
+    .deceased-notice { border-width: 2px; border-color: var(--line-strong); }
+    .deceased-notice p { margin: .3rem 0 0; }
+    .status-region { padding: 1rem 0; color: var(--muted); }
+    .status-region:empty { display: none; }
+    /* After loading, the "ready" message stays for screen readers only */
+    .status-region.done { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; }
+    .sample-qr { width: 11.5rem; height: 11.5rem; display: block; border-radius: 10px; }
+
+    .dash { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.25rem; align-items: start; }
+    .dash-main { display: grid; gap: 1.25rem; min-width: 0; }
+    .dash-rail { min-width: 0; }
+    @media (min-width: 1061px) and (min-height: 820px) { .dash-rail { position: sticky; top: 5rem; } }
+    @media (max-width: 1060px) { .dash { grid-template-columns: 1fr; } .dash-rail { order: -1; } }
+
+    .section { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 1.25rem 1.4rem; }
+    .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
+    .section-head h2 { margin: 0; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.25rem; }
+
+    table { width: 100%; border-collapse: collapse; font-size: .98rem; }
+    caption { text-align: left; color: var(--muted); font-size: .9rem; padding-bottom: .5rem; }
+    th, td { text-align: left; padding: .7rem .55rem; border-top: 1px solid var(--line); vertical-align: top; }
+    thead th { border-top: 0; font-size: .88rem; color: var(--muted); font-weight: 700; }
+    tbody th { font-weight: 700; }
+    .results-table td[data-label="Date"] { white-space: nowrap; }
+    .sub { display: block; font-size: .86rem; color: var(--muted); font-weight: 400; }
+    .badge { display: inline-block; font-size: .8rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; margin-left: .4rem; border: 1.5px solid; white-space: nowrap; }
     .badge-high { color: var(--danger); background: var(--danger-soft); border-color: var(--danger); }
     .badge-low { color: var(--warn); background: var(--warn-soft); border-color: var(--warn); }
-    .badge-neutral { color: var(--muted); border-color: var(--line); background: transparent; }
+    .badge-neutral { color: var(--muted); border-color: var(--line-strong); background: transparent; }
     .list { list-style: none; margin: 0; padding: 0; }
-    .list li { padding: .55rem 0; border-top: 1px solid var(--line); }
-    .list li:first-child { border-top: 0; }
-    .item-title { font-weight: 600; }
-    details { margin-top: .5rem; }
-    details summary { cursor: pointer; color: var(--accent); padding: .3rem 0; }
-    textarea, input, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--muted); border-radius: 9px; padding: .5rem .6rem; min-height: 44px; }
-    textarea { width: 100%; min-height: 7rem; }
-    label { font-weight: 600; }
-    fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
-    legend { font-weight: 700; margin-bottom: .35rem; padding: 0; }
-    .checks { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
-    .checks label { display: flex; align-items: center; gap: .45rem; min-height: 44px; font-weight: 400; }
-    .checks input { min-height: 0; width: 1.15rem; height: 1.15rem; }
-    .field-row { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
-    .field { display: flex; flex-direction: column; gap: .3rem; }
-    .hint { font-size: .85rem; color: var(--muted); font-weight: 400; }
-    .error-text { color: var(--danger); font-weight: 600; }
-    .share-result { margin-top: 1rem; display: grid; gap: .75rem; }
-    .link-row { display: flex; gap: .5rem; flex-wrap: wrap; }
-    .link-row input { flex: 1 1 16rem; min-width: 0; }
-    #qr img, #qr canvas { background: #fff; padding: 12px; border-radius: 10px; max-width: 100%; height: auto; }
-    .countdown { font-size: 1.1rem; font-weight: 700; margin: 0; }
-    .countdown.ended { color: var(--danger); }
-    .intake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .75rem 1rem; align-items: stretch; }
-    /* Side-by-side fields: label at the top, box pushed to the bottom, so boxes line up even when one label wraps */
+    .list li { padding: .65rem 0; border-top: 1px solid var(--line); }
+    .list li:first-child { border-top: 0; padding-top: 0; }
+    .item-title { font-weight: 700; }
+    details { margin-top: .6rem; }
+    details summary { cursor: pointer; color: var(--lagoon); padding: .3rem 0; }
+    .error-text { color: var(--danger); font-weight: 700; }
+
+    /* Forms */
+    label { font-weight: 700; }
+    textarea, input, select { font: inherit; color: var(--ink); background: var(--paper); border: 1.5px solid var(--line-strong); border-radius: var(--r-control); padding: .55rem .7rem; min-height: 46px; }
+    textarea:hover, input:hover, select:hover { border-color: var(--muted); }
+    textarea { width: 100%; }
+    fieldset { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
+    legend { font-weight: 700; margin-bottom: .4rem; padding: 0; }
+    .field { display: flex; flex-direction: column; gap: .35rem; }
+    .field-row { display: flex; flex-wrap: wrap; gap: 1rem; }
+    .field-row .field { flex: 1 1 11rem; }
+    .intake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .9rem 1rem; align-items: stretch; margin-top: .5rem; }
+    .intake-grid .full { grid-column: 1 / -1; }
+    .intake-grid textarea { min-height: 5rem; }
+    .intake-grid input { width: 100%; }
+    .intake-grid fieldset { margin: 0; }
     .intake-grid > .field { justify-content: space-between; }
     .intake-grid > .field > textarea, .intake-grid > .field > input { margin-top: auto; }
-    .intake-grid .full { grid-column: 1 / -1; }
-    .intake-actions { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; margin-top: 1rem; }
+    .intake-actions { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; margin-top: 1.1rem; }
     .intake-actions .hint { margin: 0; }
-    .save-note.ok { color: var(--ok); background: var(--ok-soft); border: 1px solid var(--ok); border-radius: 9px; padding: .35rem .7rem; font-weight: 600; font-size: .95rem; }
-    .save-note.warn { color: var(--danger); font-weight: 600; font-size: .95rem; }
-    .intake-grid textarea { min-height: 4.5rem; }
-    .intake-grid fieldset { margin: 0; }
-    .intake-grid input { width: 100%; }
-    .field-row .field { flex: 1 1 12rem; }
-    .status-region:empty { display: none; }
-    .disclaimer { margin-top: 1.5rem; font-size: .9rem; color: var(--muted); }
+    .save-note.ok { color: var(--ok); background: var(--ok-soft); border: 1.5px solid var(--ok); border-radius: var(--r-control); padding: .35rem .75rem; font-weight: 700; font-size: .95rem; }
+    .save-note.warn { color: var(--danger); font-weight: 700; font-size: .95rem; }
+    .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .1rem .75rem; }
+    .checks label { display: flex; align-items: center; gap: .5rem; min-height: 40px; font-weight: 400; }
+    .checks input { min-height: 0; width: 1.2rem; height: 1.2rem; accent-color: var(--lagoon); }
+
+    /* ---------------- The boarding pass ---------------- */
+    .pass { background: var(--paper); border-radius: var(--r-pass); box-shadow: 0 1px 0 var(--line), 0 24px 48px -28px rgba(9,40,41,.55); overflow: hidden; }
+    .pass-head { background: var(--spruce-2); color: var(--on-spruce); padding: 1rem 1.3rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .pass-head h2 { margin: 0; font-size: 1.15rem; color: var(--on-spruce); }
+    .pass-status { font-size: .85rem; font-weight: 700; padding: .15rem .6rem; border-radius: 999px; border: 1.5px solid var(--on-spruce-muted); color: var(--on-spruce-muted); white-space: nowrap; }
+    .pass-status.live { background: var(--pollen); border-color: var(--pollen); color: var(--pollen-ink); }
+    .pass-who { padding: 1rem 1.3rem .25rem; display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; }
+    .pass-who .k { font-size: .85rem; color: var(--muted); }
+    .pass-who .v { font-weight: 700; font-size: 1.1rem; }
+    /* Perforation: two half-circle notches and a dashed tear line */
+    .pass-perf { position: relative; height: 26px; margin: .5rem 0; }
+    .pass-perf::before, .pass-perf::after { content: ""; position: absolute; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--glacier); }
+    .pass-perf::before { left: -13px; } .pass-perf::after { right: -13px; }
+    .pass-perf span { position: absolute; left: 20px; right: 20px; top: 12px; border-top: 2px dashed var(--line-strong); }
+    .pass-body { padding: 0 1.3rem 1.3rem; }
+    .pass-body .lede { font-size: .93rem; color: var(--muted); margin: 0 0 1rem; }
+    .share-result { display: grid; gap: .8rem; justify-items: center; text-align: center; padding-top: .5rem; }
+    .qr-frame { background: var(--pollen); padding: 14px; border-radius: 18px; }
+    #qr { display: grid; place-items: center; }
+    #qr img, #qr canvas { background: #fff; padding: 12px; border-radius: 10px; max-width: 100%; height: auto; display: block; }
+    .countdown { font-size: 1.5rem; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+    .countdown.ended { color: var(--danger); font-size: 1.05rem; }
+    #share-summary { font-size: .93rem; color: var(--muted); margin: 0; text-align: left; }
+    .link-row { display: flex; gap: .5rem; flex-wrap: wrap; width: 100%; }
+    .link-row input { flex: 1 1 12rem; min-width: 0; }
+    .pass-actions { display: grid; gap: .5rem; width: 100%; }
+    .pass-actions .btn { width: 100%; }
+
+    .disclaimer { font-size: .9rem; color: var(--muted); margin: .5rem 0 0; }
+    .site-footer { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; color: var(--muted); font-size: .9rem; }
+    .site-footer p { margin: .2rem 0; }
+
     .card-only, .print-only { display: none; }
     .write-line { border-bottom: 1px solid #000; display: inline-block; min-width: 14rem; height: 1.2rem; }
-    [hidden] { display: none !important; }
 
-    /* Phones: results table turns into stacked cards with visible labels */
+    /* Phones: results table becomes stacked rows with visible labels */
     @media (max-width: 560px) {
-      h1 { font-size: 1.3rem; }
+      body { font-size: 1rem; }
+      .section, .panel { padding: 1rem 1.05rem; }
+      .patient-band { padding-top: 1.25rem; }
+      .appbar .btn-pollen { padding: .5rem .8rem; white-space: nowrap; }
+      .menu > summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .brand span { font-size: 1.1rem; }
+      .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .results-table thead { position: absolute; left: -9999px; }
-      .results-table tr { display: block; border-top: 1px solid var(--line); padding: .5rem 0; }
+      .results-table tr { display: block; border-top: 1px solid var(--line); padding: .6rem 0; }
       .results-table th, .results-table td { display: block; border: 0; padding: .15rem 0; }
-      .results-table td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; color: var(--muted); }
+      .results-table td[data-label]::before { content: attr(data-label) ": "; font-weight: 700; color: var(--muted); }
     }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
     @media print {
       body { background: #fff; color: #000; font-size: 11pt; }
-      .demo-banner, .actions, .no-print, .skip-link, #signed-out, #status { display: none !important; }
-      main { padding: 0; max-width: none; }
-      .card, .tile { border-color: #999; break-inside: avoid; }
-      .alert-danger { color: #000; border: 2px solid #000; background: #fff; }
+      .demo-banner, .appbar, .no-print, .skip-link, #signed-out, #status, .site-footer { display: none !important; }
+      .patient-band { background: #fff; color: #000; padding: 0 0 .5rem; }
+      .patient h1, .facts, .facts strong { color: #000; }
+      .avatar { display: none; }
+      .tiles { display: none; }
+      .record-body { margin-top: 0; }
+      .dash { display: block; }
+      .section, .pass, .alert { border: 1px solid #999; box-shadow: none; break-inside: avoid; margin-bottom: .6rem; background: #fff; color: #000; }
+      .pass-head { background: #fff; color: #000; border-bottom: 1px solid #999; }
+      .pass-head h2, .pass-status { color: #000; }
+      .pass-perf { display: none; }
+      .qr-frame { background: #fff; padding: 0; }
       .badge { color: #000; border-color: #000; background: #fff; }
       .print-only { display: block; }
       #share-section:not(.has-qr) { display: none !important; }
@@ -153,230 +280,298 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="demo-banner" role="note">Demo app using synthetic sandbox data from the SMART Health IT sandbox. Do not use with real health records.</div>
+  <div class="demo-banner" role="note">Demo using synthetic patients from the SMART Health IT sandbox. Don't enter real health information.</div>
 
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">CC</span><span>CarryCare</span></div>
-      <div class="actions" id="signed-in-actions" hidden>
-        <button class="btn btn-primary" type="button" id="checkin-btn">Check in now</button>
-        <button class="btn" type="button" id="pdf-btn">Download PDF</button>
-        <button class="btn" type="button" id="card-btn">Print emergency card</button>
-        <a class="btn" href="./" id="sign-out">Sign out</a>
+  <header class="appbar">
+    <div class="wrap appbar-inner">
+      <a class="brand" href="./">
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="1" y="5" width="30" height="22" rx="6" fill="#F2C14E"/><circle cx="1" cy="16" r="3.2" fill="#0F3D3E"/><circle cx="31" cy="16" r="3.2" fill="#0F3D3E"/><path d="M10 16.5l4 4 8-9" fill="none" stroke="#0F3D3E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>CarryCare</span>
+      </a>
+      <div class="appbar-actions" id="signed-in-actions" hidden>
+        <nav class="appnav" aria-label="Sections">
+          <a href="#summary">Summary</a>
+          <a href="#details-section">My details</a>
+          <a href="#intake-section">Check-in form</a>
+          <a href="#share-section">Check-in pass</a>
+        </nav>
+        <button class="btn btn-pollen" type="button" id="checkin-btn">Check in now</button>
+        <details class="menu" id="account-menu">
+          <summary class="btn btn-quiet" aria-label="More options">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>More</span>
+          </summary>
+          <div class="menu-panel">
+            <button class="btn" type="button" id="pdf-btn">Download PDF summary</button>
+            <button class="btn" type="button" id="card-btn">Print emergency card</button>
+            <hr>
+            <a class="btn" href="./" id="sign-out">Sign out</a>
+          </div>
+        </details>
       </div>
     </div>
   </header>
 
   <main id="main">
-    <!-- Signed-out view: keep the sign-in and health-check links -->
-    <section id="signed-out" class="hero" aria-labelledby="welcome-title">
-      <h1 id="welcome-title">Check in at any clinic without a clipboard</h1>
-      <p class="lead">CarryCare brings your allergies, conditions, medications, vaccines and recent results together in one clear view, with a digital check-in form instead of paper. Show an expiring QR code at the front desk and the clinic gets your details straight into its system.</p>
-      <ol class="steps">
-        <li><strong>Review.</strong> See your record in one place, with results outside the normal range flagged.</li>
-        <li><strong>Fill in.</strong> Add your reason for visit, insurance and questions in the digital check-in form.</li>
-        <li><strong>Check in.</strong> Choose what to share and show a QR code that expires in 15 minutes.</li>
-      </ol>
-      <div class="actions" style="margin: .5rem 0 1rem;">
-        <a class="btn btn-primary" href="./launch.html?demo=1" id="demo-main">Try the demo patient</a>
-        <a class="btn" href="./launch.html?picker=1">Search all sandbox patients</a>
-      </div>
-      <!-- Patient dropdown: demo patients first, then every realistic synthetic
-           patient on the sandbox, loaded live from its open FHIR server -->
-      <section class="card patient-chooser" aria-labelledby="chooser-title">
-        <h2 id="chooser-title">Or choose any patient</h2>
-        <div class="chooser-row">
-          <div class="field">
-            <label for="patient-filter">Search by name</label>
-            <input id="patient-filter" type="search" autocomplete="off" placeholder="For example: Abbott" aria-describedby="patient-count">
+    <!-- Signed-out view: product landing page -->
+    <section id="signed-out" class="landing" aria-labelledby="welcome-title">
+      <div class="wrap">
+        <div class="hero">
+          <div>
+            <h1 id="welcome-title">Check in at any clinic without a clipboard</h1>
+            <p class="lead">CarryCare puts your allergies, conditions, medications, vaccines and recent results in one place, with a digital check-in form instead of paper. At the front desk, show your check-in pass and the clinic scans your details straight into its system.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="./launch.html?demo=1" id="demo-main">Try the demo patient</a>
+              <a class="btn" href="./launch.html?picker=1">Search all sandbox patients</a>
+            </div>
           </div>
-          <div class="field chooser-select">
-            <label for="patient-select">Patient</label>
-            <select id="patient-select" aria-describedby="patient-about"></select>
+          <div class="hero-art" role="img" aria-label="Example of a CarryCare check-in pass with a QR code and a 15-minute countdown">
+            <div class="pass" aria-hidden="true">
+              <div class="pass-head"><h2>Check-in pass</h2><span class="pass-status live">Active</span></div>
+              <div class="pass-who"><span class="k">Patient</span><span class="k">Valid for</span><span class="v">Sample patient</span><span class="v">15 min</span></div>
+              <div class="pass-perf"><span></span></div>
+              <div class="pass-body"><div class="share-result"><div class="qr-frame"><svg class="sample-qr" viewBox="-2 -2 29 29" aria-hidden="true" focusable="false"><rect x="-2" y="-2" width="29" height="29" fill="#fff"/><g fill="#0F3D3E"><rect x="0" y="0" width="1" height="1"/><rect x="1" y="0" width="1" height="1"/><rect x="2" y="0" width="1" height="1"/><rect x="3" y="0" width="1" height="1"/><rect x="4" y="0" width="1" height="1"/><rect x="5" y="0" width="1" height="1"/><rect x="6" y="0" width="1" height="1"/><rect x="8" y="0" width="1" height="1"/><rect x="9" y="0" width="1" height="1"/><rect x="10" y="0" width="1" height="1"/><rect x="11" y="0" width="1" height="1"/><rect x="12" y="0" width="1" height="1"/><rect x="14" y="0" width="1" height="1"/><rect x="15" y="0" width="1" height="1"/><rect x="18" y="0" width="1" height="1"/><rect x="19" y="0" width="1" height="1"/><rect x="20" y="0" width="1" height="1"/><rect x="21" y="0" width="1" height="1"/><rect x="22" y="0" width="1" height="1"/><rect x="23" y="0" width="1" height="1"/><rect x="24" y="0" width="1" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="8" y="1" width="1" height="1"/><rect x="9" y="1" width="1" height="1"/><rect x="10" y="1" width="1" height="1"/><rect x="12" y="1" width="1" height="1"/><rect x="13" y="1" width="1" height="1"/><rect x="15" y="1" width="1" height="1"/><rect x="16" y="1" width="1" height="1"/><rect x="18" y="1" width="1" height="1"/><rect x="24" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="11" y="2" width="1" height="1"/><rect x="15" y="2" width="1" height="1"/><rect x="18" y="2" width="1" height="1"/><rect x="20" y="2" width="1" height="1"/><rect x="21" y="2" width="1" height="1"/><rect x="22" y="2" width="1" height="1"/><rect x="24" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="10" y="3" width="1" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="13" y="3" width="1" height="1"/><rect x="14" y="3" width="1" height="1"/><rect x="18" y="3" width="1" height="1"/><rect x="20" y="3" width="1" height="1"/><rect x="21" y="3" width="1" height="1"/><rect x="22" y="3" width="1" height="1"/><rect x="24" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="3" y="4" width="1" height="1"/><rect x="4" y="4" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="8" y="4" width="1" height="1"/><rect x="15" y="4" width="1" height="1"/><rect x="18" y="4" width="1" height="1"/><rect x="20" y="4" width="1" height="1"/><rect x="21" y="4" width="1" height="1"/><rect x="22" y="4" width="1" height="1"/><rect x="24" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="8" y="5" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/><rect x="12" y="5" width="1" height="1"/><rect x="13" y="5" width="1" height="1"/><rect x="14" y="5" width="1" height="1"/><rect x="15" y="5" width="1" height="1"/><rect x="16" y="5" width="1" height="1"/><rect x="18" y="5" width="1" height="1"/><rect x="24" y="5" width="1" height="1"/><rect x="0" y="6" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/><rect x="4" y="6" width="1" height="1"/><rect x="5" y="6" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/><rect x="12" y="6" width="1" height="1"/><rect x="13" y="6" width="1" height="1"/><rect x="14" y="6" width="1" height="1"/><rect x="18" y="6" width="1" height="1"/><rect x="19" y="6" width="1" height="1"/><rect x="20" y="6" width="1" height="1"/><rect x="21" y="6" width="1" height="1"/><rect x="22" y="6" width="1" height="1"/><rect x="23" y="6" width="1" height="1"/><rect x="24" y="6" width="1" height="1"/><rect x="10" y="7" width="1" height="1"/><rect x="14" y="7" width="1" height="1"/><rect x="15" y="7" width="1" height="1"/><rect x="16" y="7" width="1" height="1"/><rect x="0" y="8" width="1" height="1"/><rect x="6" y="8" width="1" height="1"/><rect x="8" y="8" width="1" height="1"/><rect x="11" y="8" width="1" height="1"/><rect x="12" y="8" width="1" height="1"/><rect x="15" y="8" width="1" height="1"/><rect x="16" y="8" width="1" height="1"/><rect x="17" y="8" width="1" height="1"/><rect x="20" y="8" width="1" height="1"/><rect x="24" y="8" width="1" height="1"/><rect x="1" y="9" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="7" y="9" width="1" height="1"/><rect x="10" y="9" width="1" height="1"/><rect x="11" y="9" width="1" height="1"/><rect x="12" y="9" width="1" height="1"/><rect x="13" y="9" width="1" height="1"/><rect x="15" y="9" width="1" height="1"/><rect x="16" y="9" width="1" height="1"/><rect x="17" y="9" width="1" height="1"/><rect x="19" y="9" width="1" height="1"/><rect x="20" y="9" width="1" height="1"/><rect x="23" y="9" width="1" height="1"/><rect x="3" y="10" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="8" y="10" width="1" height="1"/><rect x="12" y="10" width="1" height="1"/><rect x="16" y="10" width="1" height="1"/><rect x="18" y="10" width="1" height="1"/><rect x="19" y="10" width="1" height="1"/><rect x="0" y="11" width="1" height="1"/><rect x="5" y="11" width="1" height="1"/><rect x="12" y="11" width="1" height="1"/><rect x="16" y="11" width="1" height="1"/><rect x="17" y="11" width="1" height="1"/><rect x="18" y="11" width="1" height="1"/><rect x="19" y="11" width="1" height="1"/><rect x="20" y="11" width="1" height="1"/><rect x="21" y="11" width="1" height="1"/><rect x="0" y="12" width="1" height="1"/><rect x="3" y="12" width="1" height="1"/><rect x="6" y="12" width="1" height="1"/><rect x="8" y="12" width="1" height="1"/><rect x="12" y="12" width="1" height="1"/><rect x="13" y="12" width="1" height="1"/><rect x="15" y="12" width="1" height="1"/><rect x="16" y="12" width="1" height="1"/><rect x="17" y="12" width="1" height="1"/><rect x="19" y="12" width="1" height="1"/><rect x="21" y="12" width="1" height="1"/><rect x="22" y="12" width="1" height="1"/><rect x="23" y="12" width="1" height="1"/><rect x="1" y="13" width="1" height="1"/><rect x="5" y="13" width="1" height="1"/><rect x="6" y="13" width="1" height="1"/><rect x="7" y="13" width="1" height="1"/><rect x="9" y="13" width="1" height="1"/><rect x="10" y="13" width="1" height="1"/><rect x="11" y="13" width="1" height="1"/><rect x="14" y="13" width="1" height="1"/><rect x="15" y="13" width="1" height="1"/><rect x="19" y="13" width="1" height="1"/><rect x="20" y="13" width="1" height="1"/><rect x="22" y="13" width="1" height="1"/><rect x="23" y="13" width="1" height="1"/><rect x="2" y="14" width="1" height="1"/><rect x="4" y="14" width="1" height="1"/><rect x="6" y="14" width="1" height="1"/><rect x="7" y="14" width="1" height="1"/><rect x="10" y="14" width="1" height="1"/><rect x="11" y="14" width="1" height="1"/><rect x="13" y="14" width="1" height="1"/><rect x="14" y="14" width="1" height="1"/><rect x="15" y="14" width="1" height="1"/><rect x="16" y="14" width="1" height="1"/><rect x="17" y="14" width="1" height="1"/><rect x="18" y="14" width="1" height="1"/><rect x="19" y="14" width="1" height="1"/><rect x="21" y="14" width="1" height="1"/><rect x="23" y="14" width="1" height="1"/><rect x="24" y="14" width="1" height="1"/><rect x="0" y="15" width="1" height="1"/><rect x="1" y="15" width="1" height="1"/><rect x="2" y="15" width="1" height="1"/><rect x="5" y="15" width="1" height="1"/><rect x="8" y="15" width="1" height="1"/><rect x="10" y="15" width="1" height="1"/><rect x="13" y="15" width="1" height="1"/><rect x="17" y="15" width="1" height="1"/><rect x="21" y="15" width="1" height="1"/><rect x="22" y="15" width="1" height="1"/><rect x="23" y="15" width="1" height="1"/><rect x="24" y="15" width="1" height="1"/><rect x="0" y="16" width="1" height="1"/><rect x="2" y="16" width="1" height="1"/><rect x="3" y="16" width="1" height="1"/><rect x="4" y="16" width="1" height="1"/><rect x="8" y="16" width="1" height="1"/><rect x="9" y="16" width="1" height="1"/><rect x="10" y="16" width="1" height="1"/><rect x="11" y="16" width="1" height="1"/><rect x="12" y="16" width="1" height="1"/><rect x="13" y="16" width="1" height="1"/><rect x="14" y="16" width="1" height="1"/><rect x="18" y="16" width="1" height="1"/><rect x="20" y="16" width="1" height="1"/><rect x="21" y="16" width="1" height="1"/><rect x="22" y="16" width="1" height="1"/><rect x="23" y="16" width="1" height="1"/><rect x="8" y="17" width="1" height="1"/><rect x="9" y="17" width="1" height="1"/><rect x="10" y="17" width="1" height="1"/><rect x="17" y="17" width="1" height="1"/><rect x="18" y="17" width="1" height="1"/><rect x="20" y="17" width="1" height="1"/><rect x="23" y="17" width="1" height="1"/><rect x="0" y="18" width="1" height="1"/><rect x="1" y="18" width="1" height="1"/><rect x="2" y="18" width="1" height="1"/><rect x="3" y="18" width="1" height="1"/><rect x="4" y="18" width="1" height="1"/><rect x="5" y="18" width="1" height="1"/><rect x="6" y="18" width="1" height="1"/><rect x="14" y="18" width="1" height="1"/><rect x="15" y="18" width="1" height="1"/><rect x="16" y="18" width="1" height="1"/><rect x="17" y="18" width="1" height="1"/><rect x="18" y="18" width="1" height="1"/><rect x="0" y="19" width="1" height="1"/><rect x="6" y="19" width="1" height="1"/><rect x="8" y="19" width="1" height="1"/><rect x="9" y="19" width="1" height="1"/><rect x="10" y="19" width="1" height="1"/><rect x="12" y="19" width="1" height="1"/><rect x="16" y="19" width="1" height="1"/><rect x="22" y="19" width="1" height="1"/><rect x="23" y="19" width="1" height="1"/><rect x="24" y="19" width="1" height="1"/><rect x="0" y="20" width="1" height="1"/><rect x="2" y="20" width="1" height="1"/><rect x="3" y="20" width="1" height="1"/><rect x="4" y="20" width="1" height="1"/><rect x="6" y="20" width="1" height="1"/><rect x="9" y="20" width="1" height="1"/><rect x="11" y="20" width="1" height="1"/><rect x="12" y="20" width="1" height="1"/><rect x="13" y="20" width="1" height="1"/><rect x="15" y="20" width="1" height="1"/><rect x="18" y="20" width="1" height="1"/><rect x="19" y="20" width="1" height="1"/><rect x="22" y="20" width="1" height="1"/><rect x="23" y="20" width="1" height="1"/><rect x="24" y="20" width="1" height="1"/><rect x="0" y="21" width="1" height="1"/><rect x="2" y="21" width="1" height="1"/><rect x="3" y="21" width="1" height="1"/><rect x="4" y="21" width="1" height="1"/><rect x="6" y="21" width="1" height="1"/><rect x="11" y="21" width="1" height="1"/><rect x="14" y="21" width="1" height="1"/><rect x="15" y="21" width="1" height="1"/><rect x="17" y="21" width="1" height="1"/><rect x="18" y="21" width="1" height="1"/><rect x="19" y="21" width="1" height="1"/><rect x="20" y="21" width="1" height="1"/><rect x="21" y="21" width="1" height="1"/><rect x="23" y="21" width="1" height="1"/><rect x="0" y="22" width="1" height="1"/><rect x="2" y="22" width="1" height="1"/><rect x="3" y="22" width="1" height="1"/><rect x="4" y="22" width="1" height="1"/><rect x="6" y="22" width="1" height="1"/><rect x="10" y="22" width="1" height="1"/><rect x="11" y="22" width="1" height="1"/><rect x="12" y="22" width="1" height="1"/><rect x="13" y="22" width="1" height="1"/><rect x="14" y="22" width="1" height="1"/><rect x="16" y="22" width="1" height="1"/><rect x="18" y="22" width="1" height="1"/><rect x="19" y="22" width="1" height="1"/><rect x="21" y="22" width="1" height="1"/><rect x="22" y="22" width="1" height="1"/><rect x="0" y="23" width="1" height="1"/><rect x="6" y="23" width="1" height="1"/><rect x="8" y="23" width="1" height="1"/><rect x="11" y="23" width="1" height="1"/><rect x="12" y="23" width="1" height="1"/><rect x="14" y="23" width="1" height="1"/><rect x="16" y="23" width="1" height="1"/><rect x="17" y="23" width="1" height="1"/><rect x="20" y="23" width="1" height="1"/><rect x="22" y="23" width="1" height="1"/><rect x="24" y="23" width="1" height="1"/><rect x="0" y="24" width="1" height="1"/><rect x="1" y="24" width="1" height="1"/><rect x="2" y="24" width="1" height="1"/><rect x="3" y="24" width="1" height="1"/><rect x="4" y="24" width="1" height="1"/><rect x="5" y="24" width="1" height="1"/><rect x="6" y="24" width="1" height="1"/><rect x="8" y="24" width="1" height="1"/><rect x="9" y="24" width="1" height="1"/><rect x="10" y="24" width="1" height="1"/><rect x="11" y="24" width="1" height="1"/><rect x="12" y="24" width="1" height="1"/><rect x="13" y="24" width="1" height="1"/><rect x="14" y="24" width="1" height="1"/><rect x="15" y="24" width="1" height="1"/><rect x="19" y="24" width="1" height="1"/><rect x="20" y="24" width="1" height="1"/><rect x="22" y="24" width="1" height="1"/><rect x="23" y="24" width="1" height="1"/><rect x="24" y="24" width="1" height="1"/></g></svg></div><p class="countdown">Expires in 14:59</p></div></div>
+            </div>
           </div>
         </div>
-        <p class="hint" id="patient-count" role="status" aria-live="polite">Loading sandbox patients…</p>
-        <p id="patient-about" class="patient-about"></p>
-        <p><a class="btn btn-primary" id="patient-go" href="./launch.html?demo=1">Sign in as this patient</a></p>
-      </section>
-      <p class="small">All patients are synthetic records from the SMART Health IT sandbox. No real records are used.</p>
-      <p class="small"><a href="./launch.html">Use the sandbox's own login list</a> · <a href="./health.html">Health check</a></p>
+
+        <ol class="steps" aria-label="How it works">
+          <li><strong>Review your record</strong><span>Allergies, medications and results in one place, with anything outside the normal range flagged.</span></li>
+          <li><strong>Fill in the form once</strong><span>Reason for visit, insurance and questions, typed on your phone instead of on a clipboard.</span></li>
+          <li><strong>Show your pass</strong><span>Choose what to share. The QR code works for 15 minutes, and you can stop sharing at any time.</span></li>
+        </ol>
+
+        <!-- Patient dropdown: demo patients first, then every realistic synthetic
+             patient on the sandbox, loaded live from its open FHIR server -->
+        <section class="panel patient-chooser" aria-labelledby="chooser-title">
+          <h2 id="chooser-title">Choose a patient to explore</h2>
+          <div class="chooser-row">
+            <div class="field">
+              <label for="patient-filter">Search by name</label>
+              <input id="patient-filter" type="search" autocomplete="off" placeholder="For example: Abbott" aria-describedby="patient-count">
+            </div>
+            <div class="field chooser-select">
+              <label for="patient-select">Patient</label>
+              <select id="patient-select" aria-describedby="patient-about"></select>
+            </div>
+          </div>
+          <p class="hint" id="patient-count" role="status" aria-live="polite">Loading sandbox patients…</p>
+          <p id="patient-about" class="patient-about"></p>
+          <p style="margin-bottom:0;"><a class="btn btn-primary" id="patient-go" href="./launch.html?demo=1">Sign in as this patient</a></p>
+        </section>
+
+        <ul class="standards" aria-label="Built on open standards">
+          <li>SMART on FHIR</li>
+          <li>HL7 FHIR R4 and US Core</li>
+          <li>SMART Health Links</li>
+          <li>Aligned with CMS Kill the Clipboard</li>
+        </ul>
+        <p class="small muted">Every patient here is a synthetic record from the SMART Health IT sandbox. <a href="./launch.html">Use the sandbox's own login list</a> or open the <a href="./health.html">health check</a>.</p>
+      </div>
     </section>
 
     <!-- Loading, empty and error messages are announced to screen readers -->
-    <div id="status" class="status-region" role="status" aria-live="polite"></div>
-    <div id="error" class="alert alert-danger" role="alert" hidden></div>
+    <div class="wrap">
+      <div id="status" class="status-region" role="status" aria-live="polite"></div>
+      <div id="error" class="alert alert-danger" role="alert" hidden></div>
+    </div>
 
     <div id="record" hidden>
       <!-- Identity always comes first -->
-      <section class="card" aria-labelledby="record-title">
-        <div class="patient">
-          <div class="avatar" id="avatar" aria-hidden="true"></div>
-          <div>
-            <h1 id="record-title">Health summary</h1>
-            <ul class="facts" id="identity-facts"></ul>
+      <section class="patient-band" id="summary" aria-labelledby="record-title">
+        <div class="wrap">
+          <div class="patient">
+            <div class="avatar" id="avatar" aria-hidden="true"></div>
+            <div>
+              <h1 id="record-title">Health summary</h1>
+              <ul class="facts" id="identity-facts"></ul>
+            </div>
           </div>
+          <ul class="tiles not-card" id="tiles" aria-label="Summary counts"></ul>
         </div>
       </section>
 
-      <h2 class="card-only" style="margin-top:1rem;">Emergency health card</h2>
+      <div class="wrap record-body">
+        <h2 class="card-only" style="margin-top:1rem;">Emergency health card</h2>
 
-      <!-- Allergies are the most safety-critical item, so they sit at the top -->
-      <!-- Shown only when Patient.deceasedBoolean or Patient.deceasedDateTime says the patient has died -->
-      <div id="deceased-notice" class="alert alert-neutral deceased-notice" role="note" hidden></div>
+        <!-- Shown only when Patient.deceasedBoolean or Patient.deceasedDateTime says the patient has died -->
+        <div id="deceased-notice" class="alert alert-neutral deceased-notice" role="note" hidden></div>
+        <!-- Allergies are the most safety-critical item, so they sit above everything else -->
+        <div id="allergy-alert" class="alert alert-neutral" role="note"></div>
 
-      <div id="allergy-alert" class="alert alert-neutral" role="note"></div>
+        <div class="dash">
+          <div class="dash-main">
+            <section class="section not-card" id="results-section" aria-labelledby="results-title">
+              <div class="section-head"><h2 id="results-title">Recent results</h2></div>
+              <div id="results-body"></div>
+            </section>
 
-      <ul class="tiles not-card" id="tiles" aria-label="Summary counts"></ul>
+            <div class="grid-2">
+              <section class="section" id="conditions-section" aria-labelledby="conditions-title">
+                <h2 id="conditions-title">Active conditions</h2>
+                <div id="conditions-body"></div>
+              </section>
+              <section class="section" id="medications-section" aria-labelledby="medications-title">
+                <h2 id="medications-title">Current medications</h2>
+                <div id="medications-body"></div>
+              </section>
+            </div>
 
-      <section class="card not-card" id="results-section" aria-labelledby="results-title">
-        <h2 id="results-title">Recent results</h2>
-        <div id="results-body"></div>
-      </section>
+            <section class="section not-card" id="immunizations-section" aria-labelledby="immunizations-title">
+              <h2 id="immunizations-title">Vaccines</h2>
+              <div id="immunizations-body"></div>
+            </section>
 
-      <div class="grid-2">
-        <section class="card" id="conditions-section" aria-labelledby="conditions-title">
-          <h2 id="conditions-title">Active conditions</h2>
-          <div id="conditions-body"></div>
-        </section>
-        <section class="card" id="medications-section" aria-labelledby="medications-title">
-          <h2 id="medications-title">Current medications</h2>
-          <div id="medications-body"></div>
-        </section>
+            <section class="section card-only" aria-label="Emergency contact">
+              <p>Emergency contact: <span id="card-ec"><span class="write-line"></span></span></p>
+              <p>Phone: <span id="card-ec-phone"><span class="write-line"></span></span></p>
+              <p>My healthcare provider: <span id="card-provider"><span class="write-line"></span></span></p>
+            </section>
+
+            <!-- Personal details the patient can update. CarryCare can't change the
+                 official record, so these travel with the QR code instead. -->
+            <section class="section not-card no-print" id="details-section" aria-labelledby="details-title">
+              <h2 id="details-title">My personal details</h2>
+              <p class="hint">Keep these up to date for the clinic. CarryCare can't change your official health record, so updates are saved in this browser and sent with your QR code when you include them. They're removed when you sign out.</p>
+              <div class="intake-grid">
+                <div class="field full"><label for="details-preferred">Preferred name</label><input id="details-preferred" type="text" autocomplete="off"></div>
+                <div class="field"><label for="details-phone">Phone</label><input id="details-phone" type="tel" autocomplete="off"></div>
+                <div class="field"><label for="details-email">Email</label><input id="details-email" type="email" autocomplete="off"></div>
+                <div class="field full"><label for="details-address">Home address</label><input id="details-address" type="text" autocomplete="off"></div>
+                <fieldset class="full">
+                  <legend>Emergency contact</legend>
+                  <div class="field-row">
+                    <div class="field"><label for="ec-name">Name</label><input id="ec-name" type="text" autocomplete="off"></div>
+                    <div class="field"><label for="ec-relationship">Relationship</label><input id="ec-relationship" type="text" autocomplete="off" placeholder="For example: Daughter"></div>
+                    <div class="field"><label for="ec-phone">Phone</label><input id="ec-phone" type="tel" autocomplete="off"></div>
+                  </div>
+                </fieldset>
+                <fieldset class="full">
+                  <legend>My healthcare provider</legend>
+                  <div class="field-row">
+                    <div class="field"><label for="provider-name">Provider name</label><input id="provider-name" type="text" autocomplete="off" placeholder="For example: Dr. Ana Patel"></div>
+                    <div class="field"><label for="provider-practice">Clinic or practice</label><input id="provider-practice" type="text" autocomplete="off"></div>
+                    <div class="field"><label for="provider-phone">Phone</label><input id="provider-phone" type="tel" autocomplete="off"></div>
+                  </div>
+                </fieldset>
+                <div class="field full"><label for="details-pharmacy">Preferred pharmacy</label><input id="details-pharmacy" type="text" autocomplete="off"></div>
+              </div>
+              <div class="intake-actions">
+                <button class="btn btn-primary" type="button" id="details-save">Save personal details</button>
+                <p class="hint save-note" id="details-saved" role="status" aria-live="polite"></p>
+              </div>
+            </section>
+
+            <!-- Digital check-in: replaces the paper intake form on the clipboard -->
+            <section class="section not-card no-print" id="intake-section" aria-labelledby="intake-title">
+              <h2 id="intake-title">My check-in details</h2>
+              <p class="hint" id="intake-hint">This replaces the paper intake form. It's saved only in this browser, sent only when you include it in a QR code, and removed when you sign out.</p>
+              <div class="intake-grid">
+                <div class="field full">
+                  <label for="intake-reason">Reason for visit</label>
+                  <input id="intake-reason" type="text" autocomplete="off" placeholder="For example: Follow-up for blood pressure">
+                </div>
+                <div class="field full">
+                  <label for="intake-symptoms">Symptoms and how long you've had them</label>
+                  <textarea id="intake-symptoms" rows="3"></textarea>
+                </div>
+                <div class="field">
+                  <label for="intake-meds">Medicines or supplements you take that aren't listed above</label>
+                  <textarea id="intake-meds" rows="3"></textarea>
+                </div>
+                <div class="field">
+                  <label for="intake-allergies">New allergies or reactions</label>
+                  <textarea id="intake-allergies" rows="3"></textarea>
+                </div>
+                <fieldset class="full">
+                  <legend>Insurance <span class="hint">(as printed on your card)</span></legend>
+                  <div class="field-row">
+                    <div class="field"><label for="intake-plan">Plan name</label><input id="intake-plan" type="text" autocomplete="off"></div>
+                    <div class="field"><label for="intake-member">Member ID</label><input id="intake-member" type="text" autocomplete="off" spellcheck="false"></div>
+                    <div class="field"><label for="intake-group">Group number</label><input id="intake-group" type="text" autocomplete="off" spellcheck="false"></div>
+                  </div>
+                </fieldset>
+                <div class="field full">
+                  <label for="intake-questions">Questions for my doctor</label>
+                  <textarea id="intake-questions" rows="3" placeholder="For example: Is my blood pressure medication still right for me?"></textarea>
+                </div>
+              </div>
+              <div class="intake-actions">
+                <button class="btn btn-primary" type="button" id="intake-save">Save check-in details</button>
+                <p class="hint save-note" id="intake-saved" role="status" aria-live="polite"></p>
+              </div>
+            </section>
+
+            <p class="disclaimer">CarryCare helps you check in and prepare for your visit. It doesn't replace medical advice and doesn't check for drug interactions. This demo doesn't verify your identity; a real Kill the Clipboard app verifies it with a high-assurance credential before sharing.</p>
+          </div>
+
+          <!-- The check-in pass: the one bold element on the page -->
+          <aside class="dash-rail" aria-label="Check-in pass">
+            <section class="pass" id="share-section" aria-labelledby="share-title">
+              <div class="pass-head">
+                <h2 id="share-title">Check-in pass</h2>
+                <span class="pass-status" id="pass-status">Not shared yet</span>
+              </div>
+              <div class="pass-who">
+                <span class="k">Patient</span><span class="k">Valid for</span>
+                <span class="v" id="pass-name">You</span><span class="v" id="pass-valid">15 min</span>
+              </div>
+              <div class="pass-perf" aria-hidden="true"><span></span></div>
+              <div class="pass-body">
+                <div id="share-controls" class="no-print">
+                  <p class="lede">Your QR code is a SMART Health Link: an encrypted, expiring pointer to your summary, as used by the CMS Kill the Clipboard initiative. The encrypted file is hosted on a public demo server, so use sandbox data only.</p>
+                  <fieldset>
+                    <legend>What to share</legend>
+                    <div class="checks" id="share-choices">
+                      <label><input type="checkbox" name="share" value="allergies" checked> Allergies</label>
+                      <label><input type="checkbox" name="share" value="medications" checked> Medications</label>
+                      <label><input type="checkbox" name="share" value="conditions" checked> Conditions</label>
+                      <label><input type="checkbox" name="share" value="immunizations" checked> Vaccines</label>
+                      <label><input type="checkbox" name="share" value="results" checked> Recent results</label>
+                      <label><input type="checkbox" name="share" value="details" checked> Personal details</label>
+                      <label><input type="checkbox" name="share" value="intake" checked> Check-in form</label>
+                    </div>
+                  </fieldset>
+                  <div class="field" style="margin-bottom:1rem;">
+                    <label for="share-expiry">How you'll share it</label>
+                    <select id="share-expiry">
+                      <option value="900" selected>At the front desk (15 minutes)</option>
+                      <option value="172800">Before my visit (48 hours)</option>
+                      <option value="604800">Ongoing care (7 days)</option>
+                    </select>
+                  </div>
+                  <button class="btn btn-primary" type="button" id="share-btn" style="width:100%;">Create QR code</button>
+                  <p id="share-error" class="error-text" role="alert"></p>
+                </div>
+                <p id="share-status" class="hint" aria-live="polite" style="margin:.25rem 0 0;"></p>
+                <div class="share-result" id="share-result" hidden>
+                  <div class="qr-frame"><div id="qr" role="img" aria-label="QR code for checking in with your health summary"></div></div>
+                  <p class="countdown" id="share-countdown"></p>
+                  <p id="share-summary"></p>
+                  <div class="link-row no-print">
+                    <label for="share-link" style="position:absolute;left:-9999px;">Check-in link</label>
+                    <input id="share-link" type="text" readonly>
+                  </div>
+                  <div class="pass-actions no-print">
+                    <button class="btn" type="button" id="copy-btn">Copy link for online check-in</button>
+                    <button class="btn" type="button" id="share-edit" aria-expanded="false" aria-controls="share-controls">Change what's shared</button>
+                    <button class="btn" type="button" id="stop-btn">Stop sharing now</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </div>
       </div>
-
-      <section class="card not-card" id="immunizations-section" aria-labelledby="immunizations-title">
-        <h2 id="immunizations-title">Vaccines</h2>
-        <div id="immunizations-body"></div>
-      </section>
-
-      <section class="card card-only" aria-label="Emergency contact">
-        <p>Emergency contact: <span id="card-ec"><span class="write-line"></span></span></p>
-        <p>Phone: <span id="card-ec-phone"><span class="write-line"></span></span></p>
-        <p>My healthcare provider: <span id="card-provider"><span class="write-line"></span></span></p>
-      </section>
-
-      <!-- Personal details the patient can update. CarryCare can't change the
-           official record, so these travel with the QR code instead. -->
-      <section class="card not-card no-print" id="details-section" aria-labelledby="details-title">
-        <h2 id="details-title">My personal details</h2>
-        <p class="hint">Keep these up to date for the clinic. CarryCare can't change your official health record, so updates are saved in this browser and sent with your QR code when you include them. They're removed when you sign out.</p>
-        <div class="intake-grid">
-          <div class="field full"><label for="details-preferred">Preferred name</label><input id="details-preferred" type="text" autocomplete="off"></div>
-          <div class="field"><label for="details-phone">Phone</label><input id="details-phone" type="tel" autocomplete="off"></div>
-          <div class="field"><label for="details-email">Email</label><input id="details-email" type="email" autocomplete="off"></div>
-          <div class="field full"><label for="details-address">Home address</label><input id="details-address" type="text" autocomplete="off"></div>
-          <fieldset class="full">
-            <legend>Emergency contact</legend>
-            <div class="field-row">
-              <div class="field"><label for="ec-name">Name</label><input id="ec-name" type="text" autocomplete="off"></div>
-              <div class="field"><label for="ec-relationship">Relationship</label><input id="ec-relationship" type="text" autocomplete="off" placeholder="For example: Daughter"></div>
-              <div class="field"><label for="ec-phone">Phone</label><input id="ec-phone" type="tel" autocomplete="off"></div>
-            </div>
-          </fieldset>
-          <fieldset class="full">
-            <legend>My healthcare provider</legend>
-            <div class="field-row">
-              <div class="field"><label for="provider-name">Provider name</label><input id="provider-name" type="text" autocomplete="off" placeholder="For example: Dr. Ana Patel"></div>
-              <div class="field"><label for="provider-practice">Clinic or practice</label><input id="provider-practice" type="text" autocomplete="off"></div>
-              <div class="field"><label for="provider-phone">Phone</label><input id="provider-phone" type="tel" autocomplete="off"></div>
-            </div>
-          </fieldset>
-          <div class="field full"><label for="details-pharmacy">Preferred pharmacy</label><input id="details-pharmacy" type="text" autocomplete="off"></div>
-        </div>
-        <div class="intake-actions">
-          <button class="btn btn-primary" type="button" id="details-save">Save personal details</button>
-          <p class="hint save-note" id="details-saved" role="status" aria-live="polite"></p>
-        </div>
-      </section>
-
-      <!-- Digital check-in: replaces the paper intake form on the clipboard -->
-      <section class="card not-card no-print" id="intake-section" aria-labelledby="intake-title">
-        <h2 id="intake-title">My check-in details</h2>
-        <p class="hint" id="intake-hint">This replaces the paper intake form. It's saved only in this browser, sent only when you include it in a QR code, and removed when you sign out.</p>
-        <div class="intake-grid">
-          <div class="field full">
-            <label for="intake-reason">Reason for visit</label>
-            <input id="intake-reason" type="text" autocomplete="off" placeholder="For example: Follow-up for blood pressure">
-          </div>
-          <div class="field full">
-            <label for="intake-symptoms">Symptoms and how long you've had them</label>
-            <textarea id="intake-symptoms" rows="3"></textarea>
-          </div>
-          <div class="field">
-            <label for="intake-meds">Medicines or supplements you take that aren't listed above</label>
-            <textarea id="intake-meds" rows="3"></textarea>
-          </div>
-          <div class="field">
-            <label for="intake-allergies">New allergies or reactions</label>
-            <textarea id="intake-allergies" rows="3"></textarea>
-          </div>
-          <fieldset class="full">
-            <legend>Insurance <span class="hint">(as printed on your card)</span></legend>
-            <div class="field-row">
-              <div class="field"><label for="intake-plan">Plan name</label><input id="intake-plan" type="text" autocomplete="off"></div>
-              <div class="field"><label for="intake-member">Member ID</label><input id="intake-member" type="text" autocomplete="off" spellcheck="false"></div>
-              <div class="field"><label for="intake-group">Group number</label><input id="intake-group" type="text" autocomplete="off" spellcheck="false"></div>
-            </div>
-          </fieldset>
-          <div class="field full">
-            <label for="intake-questions">Questions for my doctor</label>
-            <textarea id="intake-questions" rows="3" placeholder="For example: Is my blood pressure medication still right for me?"></textarea>
-          </div>
-        </div>
-        <div class="intake-actions">
-          <button class="btn btn-primary" type="button" id="intake-save">Save check-in details</button>
-          <p class="hint save-note" id="intake-saved" role="status" aria-live="polite"></p>
-        </div>
-      </section>
-
-      <section class="card" id="share-section" aria-labelledby="share-title">
-        <h2 id="share-title">Check in with a QR code</h2>
-        <div id="share-controls" class="no-print">
-          <p class="muted small">No clipboard, no paper forms. Your QR code is a SMART Health Link, the approach used by the CMS "Kill the Clipboard" initiative: an encrypted, expiring pointer to your summary. The clinic scans it and your summary goes into their system. The encrypted file is hosted on a public demo server, so use sandbox data only.</p>
-          <fieldset>
-            <legend>1. Choose what to share</legend>
-            <div class="checks" id="share-choices">
-              <label><input type="checkbox" name="share" value="allergies" checked> Allergies</label>
-              <label><input type="checkbox" name="share" value="medications" checked> Medications</label>
-              <label><input type="checkbox" name="share" value="conditions" checked> Conditions</label>
-              <label><input type="checkbox" name="share" value="immunizations" checked> Vaccines</label>
-              <label><input type="checkbox" name="share" value="results" checked> Recent results</label>
-              <label><input type="checkbox" name="share" value="details" checked> My personal details</label>
-              <label><input type="checkbox" name="share" value="intake" checked> My check-in details</label>
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>2. How will you share it?</legend>
-            <div class="field">
-              <label for="share-expiry">The link stops working after</label>
-              <select id="share-expiry" style="max-width: 32rem;">
-                <option value="900" selected>15 minutes: I'm showing it at the front desk</option>
-                <option value="172800">48 hours: I'm sending it before my visit</option>
-                <option value="604800">7 days: ongoing care</option>
-              </select>
-            </div>
-          </fieldset>
-          <p><button class="btn btn-primary" type="button" id="share-btn">3. Create QR code</button></p>
-          <p id="share-error" class="error-text" role="alert"></p>
-          <p id="share-status" class="muted" aria-live="polite"></p>
-        </div>
-        <div class="share-result" id="share-result" hidden>
-          <p id="share-summary"></p>
-          <p class="countdown" id="share-countdown"></p>
-          <div id="qr" role="img" aria-label="QR code for checking in with your health summary"></div>
-          <div class="link-row no-print">
-            <label for="share-link" style="position:absolute;left:-9999px;">Check-in link</label>
-            <input id="share-link" type="text" readonly>
-            <button class="btn" type="button" id="copy-btn">Copy link for online check-in</button>
-          </div>
-          <p class="no-print"><button class="btn" type="button" id="stop-btn">Stop sharing now</button></p>
-        </div>
-      </section>
-
-      <p class="disclaimer">This summary helps you check in and prepare for your visit. It does not replace medical advice. CarryCare shows what is in your record and does not check for drug interactions. This demo does not verify your identity; a real Kill the Clipboard app verifies it with a high-assurance credential before sharing.</p>
     </div>
   </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>CarryCare is a demonstration app built on SMART on FHIR, using synthetic patients from the SMART Health IT sandbox.</p>
+      <p>It shows what's in the record and the details you enter. It isn't a medical device and doesn't replace advice from a healthcare professional.</p>
+    </div>
+  </footer>
 
   <script>
   (function () {
@@ -679,6 +874,7 @@
       renderCardContact();
 
       setStatus("Your health summary is ready.");
+      $("status").classList.add("done");
       if (app.sessionExpired) showSessionEnded();
     }
 
@@ -942,6 +1138,7 @@
     function renderIdentity(patient) {
       var name = formatName(patient);
       $("record-title").textContent = name ? "Health summary for " + name : "Health summary";
+      $("pass-name").textContent = name || "You";
       document.title = (name ? name + " | " : "") + APP_NAME;
       var initials = name ? name.split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).slice(0, 2).join("").toUpperCase() : "?";
       $("avatar").textContent = initials;
@@ -1576,6 +1773,14 @@
       holder.hidden = false;
       new QRCode(holder, { text: link, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.L });
       startCountdown(exp);
+      var pill = $("pass-status");
+      pill.textContent = "Active";
+      pill.className = "pass-status live";
+      // While the QR is active, the pass shows only the code and its actions.
+      $("share-controls").hidden = true;
+      $("share-edit").hidden = false;
+      $("share-edit").setAttribute("aria-expanded", "false");
+      $("share-btn").textContent = "Create a new QR code";
     }
 
     function startCountdown(exp) {
@@ -1608,6 +1813,12 @@
       var box = $("share-countdown");
       box.className = "countdown ended";
       box.textContent = message;
+      var pill = $("pass-status");
+      pill.textContent = "Not active";
+      pill.className = "pass-status";
+      $("share-controls").hidden = false;
+      $("share-edit").hidden = true;
+      $("share-btn").textContent = "Create QR code";
       $("share-status").textContent = message;
     }
 
@@ -1630,12 +1841,37 @@
     });
 
     $("share-btn").addEventListener("click", createHealthLink);
+
+    // "Change what's shared": shows the options again under an active QR code.
+    $("share-edit").addEventListener("click", function () {
+      var open = $("share-controls").hidden;
+      $("share-controls").hidden = !open;
+      this.setAttribute("aria-expanded", String(open));
+      if (open) $("share-choices").querySelector("input").focus();
+    });
+
+    // The pass shows how long the next QR code will work.
+    function updatePassValid() {
+      var secs = Number($("share-expiry").value);
+      $("pass-valid").textContent = secs < 3600 ? Math.round(secs / 60) + " min" : secs < 86400 * 2.5 ? Math.round(secs / 3600) + " hours" : Math.round(secs / 86400) + " days";
+    }
+    $("share-expiry").addEventListener("change", updatePassValid);
+    updatePassValid();
+
+    // "More" menu: closes after a choice, on a click outside, or with Escape.
+    var menu = $("account-menu");
+    menu.querySelector(".menu-panel").addEventListener("click", function () { menu.open = false; });
+    document.addEventListener("click", function (event) { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); }
+    });
     document.querySelectorAll('input[name="share"]').forEach(function (i) { i.addEventListener("change", function () { $("share-error").textContent = ""; }); });
 
     // "Check in now": share everything for 15 minutes and show the QR straight away.
     $("checkin-btn").addEventListener("click", function () {
       document.querySelectorAll('input[name="share"]').forEach(function (i) { i.checked = true; });
       $("share-expiry").value = "900";
+      updatePassValid();
       $("share-section").scrollIntoView({ behavior: "smooth", block: "start" });
       createHealthLink();
     });
