@@ -17,7 +17,7 @@ window.CARRYCARE_DEMO_PATIENTS = [
   {
     id: "76d2fa2d-66a6-4823-8dab-52cd70822844",
     name: "Mrs. Reyna Ziemann",
-    about: "Adult, born 1974. Allergies, 7 active conditions, current medications, vaccines, blood pressure and cholesterol results.",
+    about: "Adult, born 1974. Allergies, 5 active conditions, current medications, vaccines, blood pressure and cholesterol results.",
     featured: true
   },
   {
