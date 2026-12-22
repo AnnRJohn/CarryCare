@@ -259,6 +259,7 @@
     .added-list { margin-top: .3rem; }
     .added-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
     .added-item .badge { margin-left: 0; }
+    .added-note { flex-basis: 100%; margin-top: -.35rem; }
     .btn-small { min-height: 38px; padding: .25rem .8rem; font-size: .92rem; }
     .allergy-you { font-weight: 400; }
     .caregiver-line { margin: .5rem 0 0; }
@@ -600,14 +601,14 @@
               <div id="review-meds"></div>
               <ul class="list added-list" id="review-meds-added" hidden></ul>
               <div class="review-add">
-                <div class="field"><label for="review-new-med">Add a medicine you take that isn't listed</label><input id="review-new-med" type="text" maxlength="200" placeholder="For example: Vitamin D 1000 IU daily"></div>
+                <div class="field"><label for="review-new-med">Tell your clinic about a medicine you take that isn't listed</label><input id="review-new-med" type="text" maxlength="200" placeholder="For example: Vitamin D 1000 IU daily"></div>
                 <button class="btn" type="button" id="review-add-med">Add medicine</button>
               </div>
               <h3 class="review-h">Allergies</h3>
               <div id="review-allergies"></div>
               <ul class="list added-list" id="review-allergies-added" hidden></ul>
               <div class="review-add">
-                <div class="field"><label for="review-new-allergy">Add an allergy that isn't listed</label><input id="review-new-allergy" type="text" maxlength="200" placeholder="For example: Ibuprofen, causes hives"></div>
+                <div class="field"><label for="review-new-allergy">Tell your clinic about an allergy that isn't listed</label><input id="review-new-allergy" type="text" maxlength="200" placeholder="For example: Ibuprofen, causes hives"></div>
                 <button class="btn" type="button" id="review-add-allergy">Add allergy</button>
               </div>
               <div class="intake-actions">
@@ -660,6 +661,7 @@
             <section class="section not-card no-print" id="intake-section" aria-labelledby="intake-title">
               <h2 id="intake-title">My check-in details</h2>
               <p class="hint" id="intake-hint">This replaces the paper intake form. It's saved only in this browser, sent only when you include it in a QR code, and removed when you sign out.</p>
+              <p class="hint intake-pointer">To tell your clinic about medicines or allergies, use <a href="#review-section">Review my list</a>. Your answers there are included when you share medications or allergies.</p>
               <div class="intake-grid">
                 <div class="field full">
                   <label for="intake-reason">Reason for visit</label>
@@ -668,14 +670,6 @@
                 <div class="field full">
                   <label for="intake-symptoms">Symptoms and how long you've had them</label>
                   <textarea id="intake-symptoms" rows="3"></textarea>
-                </div>
-                <div class="field">
-                  <label for="intake-meds">Medicines or supplements you take that aren't listed above</label>
-                  <textarea id="intake-meds" rows="3"></textarea>
-                </div>
-                <div class="field">
-                  <label for="intake-allergies">New allergies or reactions</label>
-                  <textarea id="intake-allergies" rows="3"></textarea>
                 </div>
                 <fieldset class="full">
                   <legend>Insurance <span class="hint">(as printed on your card)</span></legend>
@@ -1813,7 +1807,7 @@
 
       if (app.review && app.review.addedMeds.length) {
         body.appendChild(el("h3", { className: "med-h", text: "Added by you" }));
-        body.appendChild(itemList(app.review.addedMeds, function (t) { return [el("span", { className: "med-row" }, [el("span", { className: "item-title", text: t }), el("span", { className: "med-badges" }, [el("span", { className: "badge badge-new", text: "Added by you" })])]), el("span", { className: "sub", text: "Not in your record" })]; }));
+        body.appendChild(itemList(app.review.addedMeds, function (t) { return [el("span", { className: "med-row" }, [el("span", { className: "item-title", text: t }), el("span", { className: "med-badges" }, [el("span", { className: "badge badge-new", text: "Added by you" })])]), el("span", { className: "sub", text: "Not in your record yet. Your clinic will check it before it's added." })]; }));
       }
     }
 
@@ -2149,7 +2143,8 @@
       items.forEach(function (text, i) {
         var remove = el("button", { className: "btn btn-small", text: "Remove", attrs: { type: "button", "aria-label": "Remove " + text } });
         remove.addEventListener("click", function () { onRemove(i); });
-        ul.appendChild(el("li", { className: "added-item" }, [el("span", {}, [el("span", { className: "badge badge-new", text: "Added by you" }), " " + text]), remove]));
+        ul.appendChild(el("li", { className: "added-item" }, [el("span", {}, [el("span", { className: "badge badge-new", text: "Added by you" }), " " + text]), remove,
+          el("span", { className: "sub added-note", text: "Your clinic will check this before it's added to your record." })]));
       });
       ul.hidden = !items.length;
     }
@@ -2244,7 +2239,7 @@
         });
         r.addedMeds.forEach(function (text) {
           out.push({ resourceType: "MedicationStatement", meta: PATAST, status: "active", medicationCodeableConcept: { text: text },
-            subject: patient, dateAsserted: when, informationSource: patient, note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record." }] });
+            subject: patient, dateAsserted: when, informationSource: patient, note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record. Patient-reported: please verify before adding to the record." }] });
         });
       }
       if (key === "allergies") {
@@ -2262,7 +2257,7 @@
             clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "active" }] },
             verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "unconfirmed" }] },
             code: { text: text }, patient: patient, recordedDate: when, asserter: patient,
-            note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record." }] });
+            note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record. Patient-reported: please verify before adding to the record." }] });
         });
       }
       return out;
@@ -2277,8 +2272,6 @@
     var INTAKE_FIELDS = [
       { id: "intake-reason",    key: "reason",    label: "Reason for visit" },
       { id: "intake-symptoms",  key: "symptoms",  label: "Symptoms and how long" },
-      { id: "intake-meds",      key: "meds",      label: "Medicines or supplements not listed in my record" },
-      { id: "intake-allergies", key: "allergies", label: "New allergies or reactions" },
       { id: "intake-plan",      key: "plan",      label: "Insurance plan" },
       { id: "intake-member",    key: "member",    label: "Insurance member ID" },
       { id: "intake-group",     key: "group",     label: "Insurance group number" },
