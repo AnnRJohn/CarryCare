@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CarryCare | Check in at any clinic without a clipboard</title>
+  <title>CarryCare | One health summary, checked by you, ready to share</title>
   <meta name="description" content="CarryCare brings your health record and a digital check-in form together, and lets you check in at any clinic by showing an expiring QR code.">
   <meta name="theme-color" content="#0F3D3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -195,6 +195,29 @@
     .whatsnew-head select { max-width: 100%; }
     .new-kind { display: inline-block; font-size: .8rem; font-weight: 700; color: var(--lagoon); background: var(--lagoon-soft); border-radius: 999px; padding: .02rem .5rem; margin-right: .45rem; }
     .badge-new { color: var(--lagoon); background: var(--lagoon-soft); border-color: var(--lagoon); }
+    .badge-ok { color: var(--ok); background: var(--ok-soft); border-color: var(--ok); }
+    .badge-you { color: var(--ink); background: var(--paper-2); border-color: var(--line-strong); font-weight: 700; }
+    .badge-stopped { color: var(--warn); background: var(--warn-soft); border-color: var(--warn); }
+    .review-h { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+    .review-item { border-top: 1px solid var(--line); padding: .8rem 0 .6rem; margin: 0; }
+    .review-item legend { float: left; width: 100%; margin-bottom: .45rem; font-weight: 400; }
+    .review-item legend + * { clear: both; }
+    .seg { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .seg label { position: relative; font-weight: 400; }
+    .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+    .seg span { display: inline-flex; align-items: center; min-height: 40px; padding: .3rem .85rem; border: 1.5px solid var(--line-strong); border-radius: 999px; cursor: pointer; background: var(--paper); }
+    .seg input:checked + span { background: var(--lagoon); border-color: var(--lagoon); color: var(--on-lagoon); font-weight: 700; }
+    .seg input:checked + span::before { content: "✓ "; white-space: pre; }
+    .seg input:focus-visible + span { outline: 3px solid var(--focus, #F2C14E); outline-offset: 2px; }
+    .review-note { margin-top: .6rem; max-width: 28rem; }
+    .review-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem 1rem; margin-top: .7rem; }
+    .review-add .field { flex: 1 1 16rem; }
+    .review-add input { width: 100%; }
+    .added-list { margin-top: .3rem; }
+    .added-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+    .added-item .badge { margin-left: 0; }
+    .btn-small { min-height: 38px; padding: .25rem .8rem; font-size: .92rem; }
+    .allergy-you { font-weight: 400; }
     .caregiver-line { margin: .5rem 0 0; }
     .band-link { font: inherit; font-size: .95rem; background: none; border: 0; padding: 0; color: var(--on-spruce-muted); text-decoration: underline; cursor: pointer; }
     .band-link:hover { color: var(--on-spruce); }
@@ -317,6 +340,7 @@
         <nav class="appnav" aria-label="Sections">
           <a href="#summary">Summary</a>
           <a href="#whatsnew-section">What's new</a>
+          <a href="#review-section">Review</a>
           <a href="#details-section">My details</a>
           <a href="#intake-section">Check-in form</a>
           <a href="#share-section">Check-in pass</a>
@@ -344,8 +368,8 @@
       <div class="wrap">
         <div class="hero">
           <div>
-            <h1 id="welcome-title">Check in at any clinic without a clipboard</h1>
-            <p class="lead">CarryCare puts your allergies, conditions, medications, vaccines and recent results in one place, with a digital check-in form instead of paper. At the front desk, show your check-in pass and the clinic scans your details straight into its system.</p>
+            <h1 id="welcome-title">One health summary, checked by you, ready to share</h1>
+            <p class="lead">CarryCare brings your allergies, conditions, medications, vaccines and results together from your health record. Check the list, mark what has changed, and share an up-to-date copy with a clinic, or with family when they need it. No paper forms.</p>
             <div class="hero-actions">
               <a class="btn btn-primary" href="./launch.html?demo=1" id="demo-main">Try the demo patient</a>
               <a class="btn" href="./launch.html?picker=1">Search all sandbox patients</a>
@@ -362,9 +386,9 @@
         </div>
 
         <ol class="steps" aria-label="How it works">
-          <li><strong>Review your record</strong><span>Allergies, medications and results in one place, with anything outside the normal range flagged.</span></li>
-          <li><strong>Fill in the form once</strong><span>Reason for visit, insurance and questions, typed on your phone instead of on a clipboard.</span></li>
-          <li><strong>Show your pass</strong><span>Choose what to share. The QR code works for 15 minutes, and you can stop sharing at any time.</span></li>
+          <li><strong>Bring it together</strong><span>Allergies, medications, conditions, vaccines and results from your health record, in one place.</span></li>
+          <li><strong>Check it's right</strong><span>Mark medicines you've stopped or take differently, confirm your allergies, and add anything missing.</span></li>
+          <li><strong>Share it safely</strong><span>A QR code for the clinic or a 7-day link for family. Links expire, and you can stop sharing at any time.</span></li>
         </ol>
 
         <!-- Patient dropdown: demo patients first, then every realistic synthetic
@@ -472,6 +496,30 @@
                 <div id="medications-body"></div>
               </section>
             </div>
+
+            <!-- Review my list: the patient confirms or corrects medications and allergies -->
+            <section class="section not-card no-print" id="review-section" aria-labelledby="review-title">
+              <div class="section-head"><h2 id="review-title">Review my list</h2><span class="badge badge-neutral" id="review-progress" hidden></span></div>
+              <p class="hint">Check your medications and allergies against what is true for you today, and add anything missing. Your answers travel with what you share, labelled as reported by you, so the clinic sees an up-to-date list. CarryCare can't change your official record. Answers are saved in this browser and removed when you sign out.</p>
+              <h3 class="review-h">Medications</h3>
+              <div id="review-meds"></div>
+              <ul class="list added-list" id="review-meds-added" hidden></ul>
+              <div class="review-add">
+                <div class="field"><label for="review-new-med">Add a medicine you take that isn't listed</label><input id="review-new-med" type="text" maxlength="200" placeholder="For example: Vitamin D 1000 IU daily"></div>
+                <button class="btn" type="button" id="review-add-med">Add medicine</button>
+              </div>
+              <h3 class="review-h">Allergies</h3>
+              <div id="review-allergies"></div>
+              <ul class="list added-list" id="review-allergies-added" hidden></ul>
+              <div class="review-add">
+                <div class="field"><label for="review-new-allergy">Add an allergy that isn't listed</label><input id="review-new-allergy" type="text" maxlength="200" placeholder="For example: Ibuprofen, causes hives"></div>
+                <button class="btn" type="button" id="review-add-allergy">Add allergy</button>
+              </div>
+              <div class="intake-actions">
+                <button class="btn btn-primary" type="button" id="review-save">Save my review</button>
+                <p class="hint save-note" id="review-saved" role="status"></p>
+              </div>
+            </section>
 
             <section class="section not-card" id="immunizations-section" aria-labelledby="immunizations-title">
               <h2 id="immunizations-title">Vaccines</h2>
@@ -936,6 +984,9 @@
       applyCaregiver();
       setupForm("details", pid, recordDetails(app.patient));
       setupForm("intake", pid);
+      setupReview();
+      renderAllergyAlert(app.data.allergies);
+      renderMedications(app.data.medications);
       renderCardContact();
 
       setStatus("Your health summary is ready.");
@@ -1366,7 +1417,7 @@
       box.hidden = false;
       $("conditions-title").textContent = "Conditions as last recorded";
       $("medications-title").textContent = "Medications as last recorded";
-      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "caregiver-open", "caregiver-panel"].forEach(function (id) { $(id).hidden = true; });
+      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "caregiver-open", "caregiver-panel", "review-section"].forEach(function (id) { $(id).hidden = true; });
     }
 
     // Allergy banner: words and an icon-free text label, so meaning never depends on colour.
@@ -1378,18 +1429,26 @@
         box.appendChild(document.createTextNode("Please confirm your allergies with your doctor."));
         return;
       }
-      if (!allergies.current.length) {
+      var added = (app.review && app.review.addedAllergies) || [];
+      if (!allergies.current.length && !added.length) {
         box.className = "alert alert-neutral";
         box.appendChild(el("strong", { text: "Allergies: " }));
         box.appendChild(document.createTextNode("No known allergies recorded."));
         return;
       }
       box.className = "alert alert-danger";
-      box.appendChild(el("strong", { text: "Allergies (" + allergies.current.length + "): " }));
+      box.appendChild(el("strong", { text: "Allergies (" + (allergies.current.length + added.length) + "): " }));
       allergies.current.forEach(function (a, i) {
         if (i) box.appendChild(document.createTextNode(" · "));
         var detail = a.reaction ? " (" + a.reaction + ")" : "";
         box.appendChild(el("span", { text: a.name + detail + (a.high ? " – high risk" : "") }));
+        var answer = app.review && app.review.allergies[itemId(a)];
+        if (answer) box.appendChild(el("span", { className: "allergy-you", text: " [" + ALLERGY_NOTES[answer.status] + "]" }));
+      });
+      added.forEach(function (t, i) {
+        if (i || allergies.current.length) box.appendChild(document.createTextNode(" · "));
+        box.appendChild(el("span", { text: t }));
+        box.appendChild(el("span", { className: "allergy-you", text: " [added by you]" }));
       });
     }
 
@@ -1506,6 +1565,9 @@
     function describeMedication(m) {
       var children = [el("span", { className: "item-title", text: m.name })];
       if (m.status === "on-hold") children.push(el("span", { className: "badge badge-neutral", text: "On hold" }));
+      var answer = app.review && app.review.meds[itemId(m)];
+      if (answer && !app.reviewRendering) children.push(el("span", { className: "badge " + (answer.status === "stopped" ? "badge-stopped" : "badge-you"), text: MED_BADGES[answer.status] }));
+      if (answer && answer.status === "changed" && answer.note && !app.reviewRendering) children.push(el("span", { className: "sub", text: "You take it now: " + answer.note }));
       var meta = [m.dose, m.date ? "Prescribed " + fmtDate(m.date) : ""].filter(Boolean).join(" · ");
       if (meta) children.push(el("span", { className: "sub", text: meta }));
       return children;
@@ -1518,6 +1580,9 @@
       } else {
         body.appendChild(itemList(meds.current, describeMedication));
       }
+      if (app.review && app.review.addedMeds.length) {
+        body.appendChild(itemList(app.review.addedMeds, function (t) { return [el("span", { className: "item-title", text: t }), el("span", { className: "badge badge-new", text: "Added by you" }), el("span", { className: "sub", text: "Not in your record" })]; }));
+      }
       var past = pastDetails("Stopped or completed medications", meds.past, describeMedication);
       if (past) body.appendChild(past);
     }
@@ -1529,6 +1594,215 @@
       body.appendChild(itemList(imms.items.slice(0, 6), describe));
       var older = pastDetails("Older vaccines", imms.items.slice(6), describe);
       if (older) body.appendChild(older);
+    }
+
+    // ------------------------------------------------------------------
+    // Review my list: the patient checks each current medication and allergy
+    // against what is true today, and adds anything missing. CarryCare can't
+    // change the official record, so the answers are saved in this browser,
+    // shown beside the record, and shared as patient-reported resources.
+    // ------------------------------------------------------------------
+    var MED_CHOICES = [["taking", "Still taking"], ["changed", "Taking differently"], ["stopped", "Stopped"], ["unsure", "Not sure"]];
+    var ALLERGY_CHOICES = [["confirmed", "Still allergic"], ["refuted", "Not allergic"], ["unsure", "Not sure"]];
+    var MED_BADGES = { taking: "Confirmed by you", changed: "You take it differently", stopped: "You stopped this", unsure: "You're not sure" };
+    var ALLERGY_NOTES = { confirmed: "confirmed by you", refuted: "you said you're not allergic", unsure: "you're not sure" };
+
+    function reviewKey() { return "carrycare-review-" + app.client.patient.id; }
+    function itemId(item) { return (item.resource && item.resource.id) || item.name; }
+    function emptyReview() { return { meds: {}, allergies: {}, addedMeds: [], addedAllergies: [], updated: "" }; }
+
+    function loadReview() {
+      try {
+        var saved = JSON.parse(localStorage.getItem(reviewKey()) || "null");
+        if (saved && typeof saved === "object") {
+          var r = emptyReview();
+          ["meds", "allergies"].forEach(function (k) { if (saved[k] && typeof saved[k] === "object") r[k] = saved[k]; });
+          ["addedMeds", "addedAllergies"].forEach(function (k) { if (Array.isArray(saved[k])) r[k] = saved[k].filter(function (t) { return typeof t === "string" && t.trim(); }); });
+          r.updated = typeof saved.updated === "string" ? saved.updated : "";
+          return r;
+        }
+      } catch (e) { /* storage unavailable or bad data */ }
+      return emptyReview();
+    }
+
+    function storeReview() {
+      app.review.updated = new Date().toISOString();
+      try { localStorage.setItem(reviewKey(), JSON.stringify(app.review)); return true; } catch (e) { return false; }
+    }
+
+    function reviewHasContent() {
+      var r = app.review;
+      return !!(r && (Object.keys(r.meds).length || Object.keys(r.allergies).length || r.addedMeds.length || r.addedAllergies.length));
+    }
+
+    function reviewProgress() {
+      var meds = app.data.medications.current, allergies = app.data.allergies.current;
+      var total = meds.length + allergies.length;
+      var done = meds.filter(function (m) { return app.review.meds[itemId(m)]; }).length +
+                 allergies.filter(function (a) { return app.review.allergies[itemId(a)]; }).length;
+      var badge = $("review-progress");
+      if (!total) { badge.textContent = ""; badge.hidden = true; return; }
+      badge.hidden = false;
+      badge.className = "badge " + (done === total ? "badge-ok" : "badge-neutral");
+      badge.textContent = done === total ? "✓ All " + total + " reviewed" : done ? done + " of " + total + " reviewed" : "Not reviewed yet";
+    }
+
+    // One row per record item: its name, then a choice of answers.
+    function reviewRow(kind, item, choices, describe) {
+      var id = itemId(item), store = kind === "med" ? app.review.meds : app.review.allergies;
+      var answer = store[id] || {};
+      var group = "review-" + kind + "-" + id.replace(/[^A-Za-z0-9_-]/g, "_");
+      var legend = el("legend", {}, describe(item));
+      var opts = el("div", { className: "seg", attrs: { role: "radiogroup" } });
+      var noteField = null;
+      choices.forEach(function (c) {
+        var input = el("input", { attrs: { type: "radio", name: group, value: c[0] } });
+        input.checked = answer.status === c[0];
+        input.addEventListener("change", function () {
+          var prev = store[id] || {};
+          store[id] = { status: c[0], note: c[0] === "changed" ? (prev.note || "") : "" };
+          if (noteField) noteField.hidden = c[0] !== "changed";
+          reviewChanged();
+        });
+        opts.appendChild(el("label", {}, [input, el("span", { text: c[1] })]));
+      });
+      var children = [legend, opts];
+      if (kind === "med") {
+        var noteId = group + "-note";
+        var note = el("input", { attrs: { type: "text", id: noteId, placeholder: "For example: 1 tablet in the morning only" } });
+        note.value = answer.note || "";
+        note.addEventListener("input", function () {
+          if (store[id]) { store[id].note = note.value; storeReview(); }
+        });
+        noteField = el("div", { className: "field review-note" }, [el("label", { text: "How do you take it now?", attrs: { for: noteId } }), note]);
+        noteField.hidden = answer.status !== "changed";
+        children.push(noteField);
+      }
+      return el("fieldset", { className: "review-item" }, children);
+    }
+
+    function addedList(listId, items, onRemove) {
+      var ul = clear($(listId));
+      items.forEach(function (text, i) {
+        var remove = el("button", { className: "btn btn-small", text: "Remove", attrs: { type: "button", "aria-label": "Remove " + text } });
+        remove.addEventListener("click", function () { onRemove(i); });
+        ul.appendChild(el("li", { className: "added-item" }, [el("span", {}, [el("span", { className: "badge badge-new", text: "Added by you" }), " " + text]), remove]));
+      });
+      ul.hidden = !items.length;
+    }
+
+    function renderReview() {
+      var d = app.data;
+      var meds = clear($("review-meds"));
+      if (!d.medications.ok) meds.appendChild(el("p", { className: "hint", text: "Your medications couldn't be loaded, so there's nothing to check. You can still add the medicines you take." }));
+      else if (!d.medications.current.length) meds.appendChild(el("p", { className: "hint", text: "There are no current medications on your record. Add any you take below." }));
+      else {
+        app.reviewRendering = true;
+        try { d.medications.current.forEach(function (m) { meds.appendChild(reviewRow("med", m, MED_CHOICES, describeMedication)); }); }
+        finally { app.reviewRendering = false; }
+      }
+
+      var allergies = clear($("review-allergies"));
+      var describeAllergy = function (a) {
+        return [el("span", { className: "item-title", text: a.name }), a.reaction || a.high ? el("span", { className: "sub", text: [a.reaction ? "Reaction: " + a.reaction : "", a.high ? "High risk" : ""].filter(Boolean).join(" · ") }) : null];
+      };
+      if (!d.allergies.ok) allergies.appendChild(el("p", { className: "hint", text: "Your allergies couldn't be loaded, so there's nothing to check. You can still add any allergies you have." }));
+      else if (!d.allergies.current.length) allergies.appendChild(el("p", { className: "hint", text: "There are no allergies on your record. Add any you have below." }));
+      else d.allergies.current.forEach(function (a) { allergies.appendChild(reviewRow("allergy", a, ALLERGY_CHOICES, describeAllergy)); });
+
+      addedList("review-meds-added", app.review.addedMeds, function (i) { app.review.addedMeds.splice(i, 1); reviewChanged(true); });
+      addedList("review-allergies-added", app.review.addedAllergies, function (i) { app.review.addedAllergies.splice(i, 1); reviewChanged(true); });
+      reviewProgress();
+    }
+
+    // Called after any answer: saves, updates the record lists and the share hint.
+    function reviewChanged(rerender) {
+      storeReview();
+      if (rerender) renderReview(); else reviewProgress();
+      renderAllergyAlert(app.data.allergies);
+      renderMedications(app.data.medications);
+      var note = $("review-saved");
+      note.className = "hint save-note"; note.textContent = "";
+    }
+
+    function setupReview() {
+      app.review = loadReview();
+      renderReview();
+      [["review-add-med", "review-new-med", "addedMeds"], ["review-add-allergy", "review-new-allergy", "addedAllergies"]].forEach(function (cfg) {
+        var input = $(cfg[1]);
+        var add = function () {
+          var text = input.value.trim();
+          if (!text) { input.focus(); return; }
+          app.review[cfg[2]].push(text.slice(0, 200));
+          input.value = "";
+          reviewChanged(true);
+          input.focus();
+        };
+        $(cfg[0]).addEventListener("click", add);
+        input.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); add(); } });
+      });
+      $("review-save").addEventListener("click", function () {
+        var ok = storeReview(), note = $("review-saved");
+        var time = new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        note.className = "hint save-note " + (ok ? "ok" : "warn");
+        note.textContent = ok ? "✓ Review saved in this browser at " + time + ". It's added to what you share when you include medications or allergies."
+                              : "Couldn't save: this browser is blocking storage. Your review will still be sent if you create a QR code now.";
+      });
+    }
+
+    // Text used in PDFs: the record item plus the patient's answer.
+    function medReviewText(m) {
+      var a = app.review && app.review.meds[itemId(m)];
+      if (!a) return "";
+      return " [Patient: " + ({ taking: "still taking", changed: "taking differently" + (a.note ? " - " + a.note : ""), stopped: "stopped", unsure: "not sure" })[a.status] + "]";
+    }
+    function allergyReviewText(a) {
+      var r = app.review && app.review.allergies[itemId(a)];
+      return r ? " [Patient: " + ({ confirmed: "still allergic", refuted: "not allergic", unsure: "not sure" })[r.status] + "]" : "";
+    }
+
+    // Patient-reported FHIR resources for the shared bundle. They point at the
+    // record's own entries so a clinic system can match them up.
+    var PATAST = { security: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue", code: "PATAST", display: "patient asserted" }] };
+    function reviewResources(key, urlFor) {
+      var r = app.review, out = [], when = r.updated || new Date().toISOString(), patient = { reference: "Patient/" + app.patient.id };
+      var who = app.caregiver ? "caregiver " + caregiverText() : "the patient";
+      if (key === "medications") {
+        app.data.medications.current.forEach(function (m) {
+          var a = r.meds[itemId(m)];
+          if (!a) return;
+          var concept = m.resource.medicationCodeableConcept || (m.resource.medicationReference && m.resource.medicationReference.code) || { text: m.name };
+          var res = { resourceType: "MedicationStatement", meta: PATAST,
+            status: { taking: "active", changed: "active", stopped: "stopped", unsure: "unknown" }[a.status],
+            medicationCodeableConcept: JSON.parse(JSON.stringify(concept)), subject: patient, dateAsserted: when, informationSource: patient,
+            note: [{ text: "Reviewed by " + who + " in " + APP_NAME + ": " + MED_CHOICES.filter(function (c) { return c[0] === a.status; })[0][1].toLowerCase() + (a.status === "changed" && a.note ? ". Takes it now: " + a.note : "") + "." }] };
+          if (urlFor(m.resource)) res.derivedFrom = [{ reference: urlFor(m.resource) }];
+          out.push(res);
+        });
+        r.addedMeds.forEach(function (text) {
+          out.push({ resourceType: "MedicationStatement", meta: PATAST, status: "active", medicationCodeableConcept: { text: text },
+            subject: patient, dateAsserted: when, informationSource: patient, note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record." }] });
+        });
+      }
+      if (key === "allergies") {
+        app.data.allergies.current.forEach(function (al) {
+          var a = r.allergies[itemId(al)];
+          if (!a || a.status !== "refuted") return;
+          out.push({ resourceType: "AllergyIntolerance", meta: PATAST,
+            clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "inactive" }] },
+            verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "refuted" }] },
+            code: JSON.parse(JSON.stringify(al.resource.code || { text: al.name })), patient: patient, recordedDate: when, asserter: patient,
+            note: [{ text: "Reported by " + who + " in " + APP_NAME + " as not allergic. Please confirm before acting on this." }] });
+        });
+        r.addedAllergies.forEach(function (text) {
+          out.push({ resourceType: "AllergyIntolerance", meta: PATAST,
+            clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "active" }] },
+            verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "unconfirmed" }] },
+            code: { text: text }, patient: patient, recordedDate: when, asserter: patient,
+            note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record." }] });
+        });
+      }
+      return out;
     }
 
     // ------------------------------------------------------------------
@@ -1740,11 +2014,17 @@
     function buildSummaryPdf(chosen, parts) {
       var d = app.data, p = newPdf(), has = function (k) { return chosen.indexOf(k) >= 0; };
       pdfHeader(p, "Health summary");
-      if (has("allergies")) pdfList(p, "Allergies", d.allergies.current,
-        function (a) { return a.name + (a.reaction ? " (reaction: " + a.reaction + ")" : "") + (a.high ? " - high risk" : ""); },
+      var reviewed = !app.deceased && reviewHasContent() && (has("allergies") || has("medications"));
+      if (reviewed) {
+        p.line("Reviewed by " + (app.caregiver ? "caregiver " + caregiverText() : "the patient") + " on " + fmtDate(app.review.updated || new Date().toISOString()) +
+          ". Items marked [Patient: ...] or (added by patient) are patient-reported and not verified against the official record.", { size: 9.5, bold: true });
+        p.gap(4);
+      }
+      if (has("allergies")) pdfList(p, "Allergies", d.allergies.current.concat(reviewed ? app.review.addedAllergies.map(function (t) { return { added: t }; }) : []),
+        function (a) { return a.added ? a.added + " (added by patient)" : a.name + (a.reaction ? " (reaction: " + a.reaction + ")" : "") + (a.high ? " - high risk" : "") + (reviewed ? allergyReviewText(a) : ""); },
         d.allergies.ok ? "No known allergies recorded." : "Allergies could not be loaded.");
-      if (has("medications")) pdfList(p, app.deceased ? "Medications as last recorded" : "Current medications", d.medications.current,
-        function (m) { return m.name + (m.dose ? " - " + m.dose : "") + (m.status === "on-hold" ? " (on hold)" : ""); },
+      if (has("medications")) pdfList(p, app.deceased ? "Medications as last recorded" : "Current medications", d.medications.current.concat(reviewed ? app.review.addedMeds.map(function (t) { return { added: t }; }) : []),
+        function (m) { return m.added ? m.added + " (added by patient)" : m.name + (m.dose ? " - " + m.dose : "") + (m.status === "on-hold" ? " (on hold)" : "") + (reviewed ? medReviewText(m) : ""); },
         d.medications.ok ? "No current medications recorded." : "Medications could not be loaded.");
       if (has("conditions")) pdfList(p, app.deceased ? "Conditions as last recorded" : "Active conditions", d.conditions.current,
         function (c) { return c.name + (c.date ? " - since " + fmtDate(c.date) : ""); },
@@ -1807,6 +2087,7 @@
           localStorage.removeItem(formKey("intake", app.client.patient.id));
           localStorage.removeItem(formKey("details", app.client.patient.id));
           localStorage.removeItem("carrycare-caregiver-" + app.client.patient.id);
+          localStorage.removeItem("carrycare-review-" + app.client.patient.id);
           localStorage.removeItem("carrycare-questions-" + app.client.patient.id);   // older versions
         }
       } catch (e) { /* storage unavailable */ }
@@ -1863,6 +2144,8 @@
       var patientUrl = "urn:uuid:" + uuid();
       var entries = [{ fullUrl: patientUrl, resource: JSON.parse(JSON.stringify(app.patient)) }];
       var dataKeys = chosen.filter(function (k) { return k !== "intake" && k !== "details"; });
+      var urlOf = new Map();   // record resource -> its fullUrl in this bundle
+      var urlFor = function (resource) { return urlOf.get(resource) || ""; };
       dataKeys.forEach(function (key) {
         resourcesFor(key).forEach(function (resource) {
           var copy = JSON.parse(JSON.stringify(resource));
@@ -1871,8 +2154,12 @@
             copy.medicationCodeableConcept = copy.medicationReference.code || { text: medicationName(resource) };
             delete copy.medicationReference;
           }
-          entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: copy });
+          var fullUrl = "urn:uuid:" + uuid();
+          urlOf.set(resource, fullUrl);
+          entries.push({ fullUrl: fullUrl, resource: copy });
         });
+        // The patient's review of this section, as patient-reported resources.
+        if (!app.deceased && app.review) reviewResources(key, urlFor).forEach(function (res) { entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: res }); });
       });
       if (dataKeys.length) {
         entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "60591-5", "Patient summary Document",
@@ -1967,7 +2254,8 @@
       $("share-link").parentNode.hidden = false;
       $("stop-btn").hidden = false;
       var labels = chosen.filter(function (k) { return (k !== "intake" && k !== "details") || noteIncluded.indexOf(k) >= 0; }).map(function (k) { return SECTION_LABELS[k]; });
-      $("share-summary").textContent = "Sharing: " + labels.join(", ") + ". " +
+      var withReview = reviewHasContent() && (chosen.indexOf("medications") >= 0 || chosen.indexOf("allergies") >= 0);
+      $("share-summary").textContent = "Sharing: " + labels.join(", ") + ". " + (withReview ? "Your review of medications and allergies is included. " : "") +
         (app.shareForFamily ? "Send this link to a family member or caregiver you trust. It works for 7 days, and you can stop sharing at any time."
                             : "Show this code at the front desk, or copy the link into the clinic's online check-in. Anyone who has the code or link can open it until it expires.") +
         (app.caregiver ? " Shared by " + caregiverText() + " as caregiver." : "");
