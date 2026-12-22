@@ -282,6 +282,9 @@
     .added-note { flex-basis: 100%; margin-top: -.35rem; }
     .edit-prompt { margin: .75rem 0 0; }
     #allergy-alert + .edit-prompt { margin: 0 0 1rem; }
+    .write-banner { border: 1.5px solid var(--warn); background: var(--warn-soft); color: var(--ink); border-radius: 12px; padding: .7rem 1rem; margin: 0 0 1rem; }
+    .write-check { margin: 0 0 1rem; }
+    .record-save { border-top: 1px solid var(--line); margin-top: 1.2rem; }
     .btn-small { min-height: 38px; padding: .25rem .8rem; font-size: .92rem; }
     .allergy-you { font-weight: 400; }
     .caregiver-line { margin: .5rem 0 0; }
@@ -471,6 +474,7 @@
               </div>
               <p class="hint" id="patient-count" role="status" aria-live="polite">Loading sandbox patients…</p>
               <p id="patient-about" class="patient-about"></p>
+              <label class="consent-check write-check"><input type="checkbox" id="allow-write" autocomplete="off"> <span>Allow saving to the record (optional)<span class="sub">Off by default. When on, you can choose to save your changes and consents to this patient's sandbox record. The sandbox is public, so use made-up names only.</span></span></label>
               <p style="margin-bottom:0;"><a class="btn btn-primary" id="patient-go" href="./launch.html?demo=1">Sign in as this patient</a></p>
             </section>
           </div>
@@ -547,6 +551,7 @@
           <p class="error-text" id="cg-error" role="alert"></p>
         </section>
 
+        <p class="write-banner no-print" data-write-only hidden><strong>Saving to the record is on.</strong> Nothing is saved until you choose to save it. This is a public sandbox: anything you save can be seen by others, so use made-up names only.</p>
         <div id="allergy-alert" class="alert alert-neutral" role="note"></div>
         <p class="edit-prompt no-print" data-review-prompt><button class="btn btn-small" type="button" data-open-review="review-allergies">Something not right? Update my allergies</button></p>
 
@@ -619,7 +624,7 @@
               <p class="hint">Use this only if something in your medications or allergies is wrong, out of date or missing. If your list looks right, you can skip it.</p>
               <button class="btn" type="button" id="review-open" aria-expanded="false" aria-controls="review-panel">Make a change</button>
               <div id="review-panel" hidden>
-              <p class="hint">Answer only for the items you want to change or confirm. Your answers travel with what you share, labelled as reported by you. CarryCare can't change your official record. Answers are saved in this browser and removed when you sign out.</p>
+              <p class="hint">Answer only for the items you want to change or confirm. Your answers travel with what you share, labelled as reported by you. <span data-read-only>CarryCare can't change your official record.</span><span data-write-only hidden>They reach your health record only if you select Save to my record, and your clinic's own entries are never changed.</span> Answers are saved in this browser and removed when you sign out.</p>
               <h3 class="review-h">Medications</h3>
               <div id="review-meds"></div>
               <ul class="list added-list" id="review-meds-added" hidden></ul>
@@ -639,6 +644,25 @@
                 <button class="btn" type="button" id="review-close">Close</button>
                 <p class="hint save-note" id="review-saved" role="status"></p>
               </div>
+              <div class="record-save" data-write-only hidden>
+                <h3 class="review-h">Save to my health record</h3>
+                <p class="hint">Adds your answers to your record as patient-reported entries for your clinic to check. Your clinic's own entries stay as they are.</p>
+                <button class="btn" type="button" id="record-preview">Save to my record…</button>
+                <div class="trusted-form" id="record-confirm" hidden>
+                  <p id="record-confirm-title" tabindex="-1"><strong>This will be saved to your health record:</strong></p>
+                  <ul class="list" id="record-confirm-list"></ul>
+                  <div class="intake-actions">
+                    <button class="btn btn-primary" type="button" id="record-save">Save to my record</button>
+                    <button class="btn" type="button" id="record-cancel">Cancel</button>
+                  </div>
+                </div>
+                <p class="error-text" id="record-error" role="alert"></p>
+                <p class="hint save-note" id="record-status" role="status"></p>
+                <div id="reported-block" hidden>
+                  <h3 class="review-h">On your record, reported by you</h3>
+                  <ul class="list trusted-list" id="reported-list"></ul>
+                </div>
+              </div>
               </div>
             </section>
 
@@ -652,7 +676,7 @@
                  official record, so these travel with the QR code instead. -->
             <section class="section not-card no-print" id="details-section" aria-labelledby="details-title">
               <h2 id="details-title">My personal details</h2>
-              <p class="hint">Keep these up to date for the clinic. CarryCare can't change your official health record, so updates are saved in this browser and sent with your QR code when you include them. They're removed when you sign out.</p>
+              <p class="hint">Keep these up to date for the clinic. CarryCare doesn't change these in your official health record, so updates are saved in this browser and sent with your QR code when you include them. They're removed when you sign out.</p>
               <div class="intake-grid">
                 <div class="field full"><label for="details-preferred">Preferred name</label><input id="details-preferred" type="text" autocomplete="off"></div>
                 <div class="field"><label for="details-phone">Phone</label><input id="details-phone" type="tel" autocomplete="off"></div>
@@ -721,7 +745,7 @@
               <h2 id="trusted-title">People I trust</h2>
               <p class="hint">Choose who else can see your health information, what each person sees and for how long. Sharing it with family or friends needs your consent, and you can withdraw access at any time.</p>
               <h3 class="med-h">On your health record</h3>
-              <p class="hint med-hint">Contacts and consent decisions your clinic has recorded. To change these, ask your clinic.</p>
+              <p class="hint med-hint">Contacts and consent decisions on your record. To change what your clinic recorded, ask your clinic.</p>
               <div id="trusted-record"><p class="muted">Loading…</p></div>
               <h3 class="med-h">Shared by you in CarryCare</h3>
               <ul class="list trusted-list" id="trusted-list"></ul>
@@ -763,6 +787,7 @@
                   <p class="hint" style="margin:.3rem 0 0;">7 days is the longest this demo allows. Access ends on its own after that.</p>
                 </div>
                 <label class="consent-check"><input type="checkbox" id="tp-consent"> <span>I agree to share the information I've chosen with this person. I understand they can see it until access ends, and that I can withdraw access at any time.</span></label>
+                <label class="consent-check" data-write-only hidden><input type="checkbox" id="tp-record"> <span>Also save this to my health record: this person's name, relationship and role, and my consent (what they can see and until when). It's marked as reported by me, for my clinic to check.</span></label>
                 <div class="intake-actions">
                   <button class="btn btn-primary" type="button" id="tp-grant">Give access</button>
                   <button class="btn" type="button" id="tp-cancel">Cancel</button>
@@ -1061,7 +1086,7 @@
       var id = $("patient-select").value, go = $("patient-go"), about = $("patient-about");
       if (!id) { about.textContent = ""; go.setAttribute("aria-disabled", "true"); go.removeAttribute("href"); return; }
       go.removeAttribute("aria-disabled");
-      go.setAttribute("href", "./launch.html?patient=" + enc(id));
+      go.setAttribute("href", "./launch.html?patient=" + enc(id) + ($("allow-write").checked ? "&write=1" : ""));
       var demo = DEMO.filter(function (p) { return p.id === id; })[0];
       var info = chooser.all.filter(function (p) { return p.id === id; })[0];
       about.textContent = demo && demo.about ? demo.about
@@ -1070,6 +1095,7 @@
     }
 
     $("patient-select").addEventListener("change", updateChoice);
+    $("allow-write").addEventListener("change", updateChoice);
     $("patient-filter").addEventListener("input", function () {
       fillChooser();
       var count = $("patient-select").querySelectorAll("option[value]:not([value=''])").length;
@@ -1163,6 +1189,7 @@
       setupForm("details", pid, recordDetails(app.patient));
       setupForm("intake", pid);
       setupReview();
+      applyWriteMode();
       setupTrusted();
       renderAllergyAlert(app.data.allergies);
       renderMedications(app.data.medications);
@@ -1378,8 +1405,9 @@
         return !status || status === "active";
       }).map(function (a) {
         var reaction = a.reaction && a.reaction[0] && a.reaction[0].manifestation && a.reaction[0].manifestation[0];
-        return { name: codeText(a.code) || "Unnamed allergy", reaction: codeText(reaction), high: a.criticality === "high", resource: a };
+        return { name: codeText(a.code) || "Unnamed allergy", reaction: codeText(reaction), high: a.criticality === "high", reported: isReported(a), resource: a };
       });
+      current.sort(function (x, y) { return (x.reported ? 1 : 0) - (y.reported ? 1 : 0); });   // the clinic's own entry wins over a reported copy
       return { ok: res.ok, current: dedupe(current) };
     }
 
@@ -1714,6 +1742,7 @@
         if (i) box.appendChild(document.createTextNode(" · "));
         var detail = a.reaction ? " (" + a.reaction + ")" : "";
         box.appendChild(el("span", { text: a.name + detail + (a.high ? " – high risk" : "") }));
+        if (a.reported) box.appendChild(el("span", { className: "allergy-you", text: " [patient-reported, not checked by a clinic]" }));
         var answer = app.review && app.review.allergies[itemId(a)];
         if (answer) box.appendChild(el("span", { className: "allergy-you", text: " [" + ALLERGY_NOTES[answer.status] + "]" }));
       });
@@ -2287,6 +2316,10 @@
 
     function setupReview() {
       app.review = loadReview();
+      // An added allergy that is now on the record shows once, from the record.
+      app.review.addedAllergies = app.review.addedAllergies.filter(function (t) {
+        return !app.data.allergies.current.some(function (a) { return a.reported && a.name.toLowerCase() === t.toLowerCase(); });
+      });
       renderReview();
       [["review-add-med", "review-new-med", "addedMeds"], ["review-add-allergy", "review-new-allergy", "addedAllergies"]].forEach(function (cfg) {
         var input = $(cfg[1]);
@@ -2324,9 +2357,10 @@
     // Patient-reported FHIR resources for the shared bundle. They point at the
     // record's own entries so a clinic system can match them up.
     var PATAST = { security: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue", code: "PATAST", display: "patient asserted" }] };
-    function reviewResources(key, urlFor) {
+    function reviewResources(key, urlFor, onEach) {
       var r = app.review, out = [], when = r.updated || new Date().toISOString(), patient = { reference: "Patient/" + app.patient.id };
       var who = app.caregiver ? "caregiver " + caregiverText() : "the patient";
+      var add = function (id, res) { out.push(res); if (onEach) onEach(id, res); };
       if (key === "medications") {
         app.data.medications.current.forEach(function (m) {
           var a = r.meds[itemId(m)];
@@ -2337,10 +2371,10 @@
             medicationCodeableConcept: JSON.parse(JSON.stringify(concept)), subject: patient, dateAsserted: when, informationSource: patient,
             note: [{ text: "Reviewed by " + who + " in " + APP_NAME + ": " + MED_CHOICES.filter(function (c) { return c[0] === a.status; })[0][1].toLowerCase() + (a.status === "changed" && a.note ? ". Takes it now: " + a.note : "") + "." }] };
           if (urlFor(m.resource)) res.derivedFrom = [{ reference: urlFor(m.resource) }];
-          out.push(res);
+          add("med:" + itemId(m), res);
         });
         r.addedMeds.forEach(function (text) {
-          out.push({ resourceType: "MedicationStatement", meta: PATAST, status: "active", medicationCodeableConcept: { text: text },
+          add("med-added:" + text.toLowerCase(), { resourceType: "MedicationStatement", meta: PATAST, status: "active", medicationCodeableConcept: { text: text },
             subject: patient, dateAsserted: when, informationSource: patient, note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record. Patient-reported: please verify before adding to the record." }] });
         });
       }
@@ -2348,14 +2382,14 @@
         app.data.allergies.current.forEach(function (al) {
           var a = r.allergies[itemId(al)];
           if (!a || a.status !== "refuted") return;
-          out.push({ resourceType: "AllergyIntolerance", meta: PATAST,
+          add("allergy:" + itemId(al), { resourceType: "AllergyIntolerance", meta: PATAST,
             clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "inactive" }] },
             verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "refuted" }] },
             code: JSON.parse(JSON.stringify(al.resource.code || { text: al.name })), patient: patient, recordedDate: when, asserter: patient,
             note: [{ text: "Reported by " + who + " in " + APP_NAME + " as not allergic. Please confirm before acting on this." }] });
         });
         r.addedAllergies.forEach(function (text) {
-          out.push({ resourceType: "AllergyIntolerance", meta: PATAST,
+          add("allergy-added:" + text.toLowerCase(), { resourceType: "AllergyIntolerance", meta: PATAST,
             clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "active" }] },
             verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "unconfirmed" }] },
             code: { text: text }, patient: patient, recordedDate: when, asserter: patient,
@@ -2363,6 +2397,189 @@
         });
       }
       return out;
+    }
+
+    // ------------------------------------------------------------------
+    // Optional saving to the record. Off unless the patient ticked "Allow saving
+    // to the record" before signing in AND the server granted the write scopes.
+    // Only new patient-reported resources are created (tagged PATAST, with a
+    // CarryCare identifier). The clinic's own entries are never changed, and
+    // each save is shown to the patient first.
+    // ------------------------------------------------------------------
+    var REPORT_SYSTEM = "https://annrjohn.github.io/CarryCare/patient-reported";
+    function isReported(r) {
+      return !!(r && r.meta && (r.meta.security || []).some(function (c) { return c && c.code === "PATAST"; }));
+    }
+    function reportKey(r) {
+      var id = (Array.isArray(r.identifier) ? r.identifier : []).filter(function (i) { return i && i.system === REPORT_SYSTEM; })[0];
+      return id ? id.value : "";
+    }
+    function canWrite(type) {
+      var st = (app.client && app.client.state) || {};
+      var granted = (st.tokenResponse && st.tokenResponse.scope) || "";
+      return granted.split(/\s+/).indexOf("patient/" + type + ".write") >= 0;
+    }
+    function writeOn() { return !app.deceased && canWrite("MedicationStatement") && canWrite("AllergyIntolerance"); }
+
+    // Create (POST) when there is no id, otherwise update (PUT) our own entry.
+    async function saveResource(res) {
+      var saved = await app.client.request({
+        url: res.resourceType + (res.id ? "/" + enc(res.id) : ""), method: res.id ? "PUT" : "POST",
+        headers: { "content-type": "application/fhir+json", prefer: "return=representation" }, body: JSON.stringify(res)
+      });
+      if (!saved || !saved.id) throw new Error("The server didn't confirm the save, so check your record before trying again.");
+      return saved;
+    }
+
+    function applyWriteMode() {
+      var on = writeOn(), consent = !app.deceased && canWrite("Consent") && canWrite("RelatedPerson");
+      document.querySelectorAll("[data-write-only]").forEach(function (n) { n.hidden = !(n.contains($("tp-record")) ? consent : on); });
+      document.querySelectorAll("[data-read-only]").forEach(function (n) { n.hidden = on; });
+      if (!on) return;
+      loadReported().catch(function () { $("record-error").textContent = "We couldn't load what you saved before. You can try again when you save."; });
+    }
+
+    // What CarryCare saved earlier, by key, so a repeat save updates it.
+    async function loadReported() {
+      var pid = app.client.patient.id;
+      var res = await Promise.all([
+        searchAll("MedicationStatement", "MedicationStatement?patient=" + enc(pid) + "&_count=100"),
+        searchAll("AllergyIntolerance", "AllergyIntolerance?patient=" + enc(pid) + "&_count=100")
+      ]);
+      if (!res[0].ok || !res[1].ok) throw new Error("not loaded");
+      app.reported = {};
+      res[0].items.concat(res[1].items).forEach(function (r) { var k = reportKey(r); if (k && !isError(r)) app.reported[k] = r; });
+      renderReported();
+    }
+    function isError(r) { return r.status === "entered-in-error" || firstCode(r.verificationStatus) === "entered-in-error"; }
+
+    function reportedText(r) {
+      if (r.resourceType === "AllergyIntolerance") return codeText(r.code) + ": " + (firstCode(r.verificationStatus) === "refuted" ? "not allergic" : "allergy");
+      var note = r.note && r.note[0] && r.note[0].text || "", now = /Takes it now: (.*)\.$/.exec(note);
+      return codeText(r.medicationCodeableConcept) + ": " + (r.status === "stopped" ? "stopped" : r.status === "unknown" ? "not sure" : now ? "taking differently (" + now[1] + ")" : "taking");
+    }
+
+    function renderReported() {
+      var ul = clear($("reported-list")), keys = Object.keys(app.reported || {});
+      $("reported-block").hidden = !keys.length;
+      keys.forEach(function (k) {
+        var r = app.reported[k], name = reportedText(r);
+        var btn = el("button", { className: "btn btn-small", text: "Remove", attrs: { type: "button", "aria-label": "Remove from my record: " + name } });
+        btn.addEventListener("click", function () { removeReported(k, name, btn); });
+        ul.appendChild(el("li", { className: "trusted-person" }, [el("div", { className: "who" }, [el("span", { className: "item-title", text: name }),
+          el("span", { className: "sub", text: "Reported " + fmtDate(r.dateAsserted || r.recordedDate) + " · Not checked by a clinic" })]), btn]));
+      });
+    }
+
+    // Marks our own entry "entered in error", the FHIR way to take it back.
+    async function removeReported(k, name, btn) {
+      if (!confirm("Remove \"" + name + "\" from your health record? It will be marked as entered in error.")) return;
+      btn.disabled = true; $("record-error").textContent = "";
+      try {
+        var r = JSON.parse(JSON.stringify(app.reported[k]));
+        if (r.resourceType === "AllergyIntolerance") {
+          delete r.clinicalStatus;   // FHIR rule: not allowed with entered-in-error
+          r.verificationStatus = { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "entered-in-error" }] };
+        } else r.status = "entered-in-error";
+        await saveResource(r);
+        delete app.reported[k];
+        app.data.allergies.current = app.data.allergies.current.filter(function (a) { return a.resource.id !== r.id; });
+        renderReported(); renderReview(); renderAllergyAlert(app.data.allergies);
+        $("record-status").textContent = "Removed from your record.";
+      } catch (e) { btn.disabled = false; $("record-error").textContent = "Couldn't remove it. " + plainError(e); }
+    }
+
+    // Compares the patient's answers with what is already saved.
+    function recordChanges() {
+      var out = [], recordRef = function (r) { return r.id ? r.resourceType + "/" + r.id : ""; };
+      ["medications", "allergies"].forEach(function (key) {
+        reviewResources(key, recordRef, function (id, res) {
+          res = JSON.parse(JSON.stringify(res));
+          res.identifier = [{ system: REPORT_SYSTEM, value: id }];
+          res.note.forEach(function (n) { n.text = n.text.replace("; not in the record. Patient-reported: please verify before adding to the record.", ". Patient-reported: please verify."); });
+          var old = app.reported[id];
+          if (old && reportedText(old) === reportedText(res)) return;
+          if (old) res.id = old.id;
+          out.push({ id: id, res: res });
+        });
+      });
+      return out;
+    }
+
+    $("record-preview").addEventListener("click", async function () {
+      var btn = this;
+      $("record-error").textContent = ""; $("record-status").textContent = "";
+      btn.disabled = true;
+      try { if (!app.reported) await loadReported(); }
+      catch (e) { $("record-error").textContent = "We couldn't check what is already on your record, so nothing was saved. Please try again."; return; }
+      finally { btn.disabled = false; }
+      app.toSave = recordChanges();
+      if (!app.toSave.length) { $("record-status").textContent = "There's nothing new to save. Change or add an answer first."; return; }
+      var ul = clear($("record-confirm-list"));
+      app.toSave.forEach(function (c) { ul.appendChild(el("li", { text: reportedText(c.res) + (c.res.id ? " (updates what you saved before)" : "") })); });
+      $("record-confirm").hidden = false; btn.hidden = true;
+      $("record-confirm-title").focus();
+    });
+    function closeRecordConfirm() { app.toSave = []; $("record-confirm").hidden = true; $("record-preview").hidden = false; }
+    $("record-cancel").addEventListener("click", function () { closeRecordConfirm(); $("record-preview").focus(); });
+
+    $("record-save").addEventListener("click", async function () {
+      var btn = this, saved = 0, list = app.toSave || [];
+      if (btn.disabled || !writeOn()) return;
+      btn.disabled = true; $("record-error").textContent = "";
+      try {
+        for (var i = 0; i < list.length; i++) {
+          app.reported[list[i].id] = await saveResource(list[i].res);
+          saved++;
+        }
+        $("record-status").textContent = "✓ Saved to your health record: " + saved + (saved === 1 ? " item." : " items.") + " Your clinic still needs to check " + (saved === 1 ? "it." : "them.");
+      } catch (e) {
+        $("record-error").textContent = (saved ? saved + " of " + list.length + " saved, then it stopped. " : "Nothing was saved. ") + plainError(e);
+      }
+      btn.disabled = false;
+      closeRecordConfirm(); renderReported();
+    });
+
+    // Consent for a person in People I trust: RelatedPerson first, then the
+    // Consent that names them. The sharing link works even if this fails.
+    async function saveConsentToRecord(person) {
+      var patientRef = "Patient/" + app.patient.id, made = consentResources(person)(patientRef), related = null;
+      try {
+        var tag = [{ system: REPORT_SYSTEM, value: uuid() }];
+        related = await saveResource(Object.assign({ identifier: tag }, made[0].resource));
+        var consent = Object.assign({ identifier: tag }, made[1].resource);
+        consent.provision.actor[0].reference = { reference: "RelatedPerson/" + related.id };
+        consent = await saveResource(consent);
+        person.record = { relatedId: related.id, consentId: consent.id };
+        trustedLog("Saved consent for " + person.name + " to your health record");
+        if (app.onRecord) { app.onRecord[0].items.push(related); app.onRecord[1].items.push(consent); renderOnRecord(); }
+      } catch (e) {
+        if (related) { related.active = false; saveResource(related).catch(function () { /* reported below */ }); }
+        $("trusted-error").textContent = "The link works, but the consent wasn't saved to your health record. " + plainError(e);
+      }
+      saveTrusted(); renderTrusted();
+    }
+
+    // Withdrawal: our Consent becomes inactive and our RelatedPerson not active.
+    async function closeConsentOnRecord(person) {
+      try {
+        var consent = await app.client.request("Consent/" + enc(person.record.consentId));
+        consent.status = "inactive";
+        if (consent.provision && consent.provision.period) consent.provision.period.end = person.withdrawnAt;
+        consent = await saveResource(consent);
+        var related = await app.client.request("RelatedPerson/" + enc(person.record.relatedId));
+        related.active = false;
+        related = await saveResource(related);
+        person.record.closed = true;
+        trustedLog("Ended consent for " + person.name + " on your health record");
+        if (app.onRecord) [related, consent].forEach(function (r, i) {
+          app.onRecord[i].items = app.onRecord[i].items.filter(function (x) { return x.id !== r.id; }).concat(r);
+        });
+        renderOnRecord();
+      } catch (e) {
+        $("trusted-error").textContent = "The link has stopped working, but your health record couldn't be updated. Select Update my record to try again. " + plainError(e);
+      }
+      saveTrusted(); renderTrusted();
     }
 
     // ------------------------------------------------------------------
@@ -2940,6 +3157,12 @@
           el("span", { className: "sub", text: "Consent given " + fmtDate(p.grantedAt) + " · " + st.line })
         ]);
         var right = el("div", { className: "med-badges" }, [el("span", { className: "badge " + st.cls, text: st.text })]);
+        if (p.record) who.appendChild(el("span", { className: "sub", text: p.record.closed ? "Consent on your health record: ended" : p.withdrawnAt ? "Your health record still lists this consent as active." + (canWrite("Consent") ? "" : " Sign in with saving turned on to update it, or tell your clinic.") : "Consent saved to your health record" }));
+        if (p.record && p.withdrawnAt && !p.record.closed && canWrite("Consent")) {
+          var fix = el("button", { className: "btn btn-small", text: "Update my record", attrs: { type: "button", "aria-label": "Update my record for " + p.name } });
+          fix.addEventListener("click", function () { fix.disabled = true; closeConsentOnRecord(p); });
+          right.appendChild(fix);
+        }
         if (st.active) {
           var btn = el("button", { className: "btn btn-small", text: "Withdraw access", attrs: { type: "button", "aria-label": "Withdraw access for " + p.name } });
           btn.addEventListener("click", function () { withdrawTrusted(p, btn); });
@@ -2967,6 +3190,7 @@
         trustedLog("Withdrew access for " + p.name + " (" + ROLES[p.role].label + ")");
         saveTrusted(); renderTrusted();
         setStatus("Access withdrawn for " + p.name + ".");
+        if (p.record && canWrite("Consent")) return closeConsentOnRecord(p);
       }, function () {
         btn.disabled = false;
         $("trusted-error").textContent = "Couldn't reach the sharing server to withdraw " + p.name + "'s access. Try again. Otherwise the link stops working when access ends.";
@@ -2983,7 +3207,7 @@
       $("trusted-open").setAttribute("aria-expanded", String(open));
       $("tp-error").textContent = ""; $("tp-status").textContent = "";
       if (open) {
-        $("tp-name").value = ""; $("tp-relationship").value = ""; $("tp-consent").checked = false;
+        $("tp-name").value = ""; $("tp-relationship").value = ""; $("tp-consent").checked = false; $("tp-record").checked = false;
         document.querySelector('input[name="tp-role"][value="caregiver"]').checked = true;
         setRoleDefaults();
         $("tp-name").focus();
@@ -3009,6 +3233,8 @@
       btn.disabled = true;
       try {
         var seconds = parseInt($("tp-duration").value, 10);
+        var toRecord = canWrite("Consent") && canWrite("RelatedPerson") && $("tp-record").checked;
+        $("trusted-error").textContent = "";
         var person = { name: name.slice(0, 80), relationship: rel.slice(0, 60), role: role, sections: sections,
                        grantedAt: new Date().toISOString(), exp: Math.floor(Date.now() / 1000) + seconds };
         var made = await publishSummary(sections, seconds, "Health summary from " + APP_NAME + " for " + name,
@@ -3023,6 +3249,7 @@
         $("trusted-new").hidden = false;
         $("trusted-copy").focus();
         setStatus(person.name + " now has access.");
+        if (toRecord) await saveConsentToRecord(person);
       } catch (error) {
         err.textContent = plainError(error);
       } finally {
@@ -3043,11 +3270,14 @@
     var CONSENT_CLASS = { allergies: "AllergyIntolerance", medications: "MedicationRequest", conditions: "Condition",
                           immunizations: "Immunization", results: "Observation", details: "DocumentReference" };
     function loadOnRecord() {
-      var pid = app.client.patient.id, body = $("trusted-record");
+      var pid = app.client.patient.id;
       Promise.all([
         searchAll("RelatedPerson", "RelatedPerson?patient=" + enc(pid) + "&_count=50"),
         searchAll("Consent", "Consent?patient=" + enc(pid) + "&_count=50")
-      ]).then(function (res) {
+      ]).then(function (res) { app.onRecord = res; renderOnRecord(); });
+    }
+    function renderOnRecord() {
+        var res = app.onRecord, body = $("trusted-record");
         clear(body);
         var people = res[0].items.filter(function (r) { return r.active !== false; });
         var consents = res[1].items.filter(function (c) { return c.status !== "entered-in-error"; });
@@ -3062,19 +3292,19 @@
         }
         var items = people.map(function (r) {
           return [el("span", { className: "item-title", text: formatName(r) || "Name not recorded" }),
-            el("span", { className: "sub", text: ["Contact", (r.relationship || []).map(codeText).filter(Boolean).join(", "), formatPhone(r.telecom)].filter(Boolean).join(" · ") })];
+            el("span", { className: "sub", text: ["Contact", (r.relationship || []).map(codeText).filter(Boolean).join(", "), formatPhone(r.telecom), isReported(r) ? "Reported by you, not checked by a clinic" : ""].filter(Boolean).join(" · ") })];
         }).concat(consents.map(function (c) {
           var type = c.provision && c.provision.type === "deny" ? "Restriction" : "Consent";
           var what = codeText(c.scope) || ((c.category || []).map(codeText).filter(Boolean)[0]) || "Consent decision";
           return [el("span", { className: "item-title", text: type + ": " + what }),
-            el("span", { className: "sub", text: [c.status ? c.status.charAt(0).toUpperCase() + c.status.slice(1) : "", c.dateTime ? "Recorded " + fmtDate(c.dateTime) : ""].filter(Boolean).join(" · ") })];
+            el("span", { className: "sub", text: [c.status ? c.status.charAt(0).toUpperCase() + c.status.slice(1) : "", c.dateTime ? "Recorded " + fmtDate(c.dateTime) : "", isReported(c) ? "Reported by you, not checked by a clinic" : ""].filter(Boolean).join(" · ") })];
         }));
         body.appendChild(itemList(items, function (x) { return x; }));
-      });
     }
 
     // The person and the patient's consent, as FHIR, added to that person's
-    // shared bundle (not written to the record). Marked patient-asserted.
+    // shared bundle. Written to the record only when saving is on and the patient
+    // ticks the box (saveConsentToRecord). Marked patient-asserted.
     function consentResources(person) {
       return function (patientUrl) {
         var rpUrl = "urn:uuid:" + uuid();
