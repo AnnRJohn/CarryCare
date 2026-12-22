@@ -222,6 +222,12 @@
     .list li { padding: .65rem 0; border-top: 1px solid var(--line); }
     .list li:first-child { border-top: 0; padding-top: 0; }
     .item-title { font-weight: 700; }
+    .med-intro { margin: .25rem 0 .2rem; }
+    .med-h { font-size: 1.02rem; margin: 1rem 0 .4rem; }
+    .med-row { display: flex; justify-content: space-between; align-items: flex-start; gap: .35rem .75rem; flex-wrap: wrap; }
+    .med-row .item-title { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
+    .med-badges { display: flex; flex-wrap: wrap; gap: .35rem; }
+    .med-badges .badge { margin-left: 0; }
     details { margin-top: .6rem; }
     details summary { cursor: pointer; color: var(--lagoon); padding: .3rem 0; }
     .error-text { color: var(--danger); font-weight: 700; }
@@ -566,16 +572,15 @@
               <div id="results-body"></div>
             </section>
 
-            <div class="grid-2">
-              <section class="section" id="conditions-section" aria-labelledby="conditions-title">
-                <h2 id="conditions-title">Active conditions</h2>
-                <div id="conditions-body"></div>
-              </section>
-              <section class="section" id="medications-section" aria-labelledby="medications-title">
-                <h2 id="medications-title">Current medications</h2>
-                <div id="medications-body"></div>
-              </section>
-            </div>
+            <section class="section" id="conditions-section" aria-labelledby="conditions-title">
+              <h2 id="conditions-title">Active conditions</h2>
+              <div id="conditions-body"></div>
+            </section>
+            <section class="section" id="medications-section" aria-labelledby="medications-title">
+              <h2 id="medications-title">Medications</h2>
+              <p class="hint med-intro">Prescriptions from your record, and any medicines you add in Review my list.</p>
+              <div id="medications-body"></div>
+            </section>
 
             <!-- Review my list: the patient confirms or corrects medications and allergies -->
             <section class="section not-card no-print" id="review-section" aria-labelledby="review-title">
@@ -1052,6 +1057,7 @@
           "&_include=Encounter:service-provider&_include=Encounter:participant&_include=Encounter:location")
       ]);
       app.raw = { conditions: found[0].items, medications: found[2].items, immunizations: found[3].items, observations: found[4].items };
+      app.prescribers = await loadPrescribers(found[2].items, found[5].included || []);
       app.visit = prepareLastVisit(found[5]);
       app.care = prepareCareTeam(found[5]);
 
@@ -1295,10 +1301,42 @@
       usable.sort(byNewest(function (m) { return m.authoredOn; }));
       var current = [], past = [];
       usable.forEach(function (m) {
-        var item = { name: medicationName(m), dose: doseText(m), status: m.status, date: m.authoredOn, resource: m };
+        var item = { name: medicationName(m), dose: doseText(m), status: m.status, date: m.authoredOn,
+          prescriber: prescriberName(m.requester), rxnorm: rxnormCode(m), resource: m };
         (m.status === "active" || m.status === "on-hold" ? current : past).push(item);
       });
       return { ok: res.ok, current: dedupe(current), past: dedupe(past) };
+    }
+
+    // Reads MedicationRequest.requester. Names come from the Practitioners the
+    // Encounter search already included; any others are read one at a time
+    // (Practitioner/[id], at most 10). A name that can't be read is left out.
+    async function loadPrescribers(meds, included) {
+      var names = {};
+      included.forEach(function (r) { if (r && r.resourceType === "Practitioner" && r.id) names["Practitioner/" + r.id] = practitionerName(r); });
+      var missing = [];
+      meds.forEach(function (m) {
+        var key = refKey(m.requester);
+        if (key && key.indexOf("Practitioner/") === 0 && !names[key] && missing.indexOf(key) < 0) missing.push(key);
+      });
+      await Promise.all(missing.slice(0, 10).map(function (key) {
+        return app.client.request(key)
+          .then(function (p) { if (p && p.resourceType === "Practitioner") names[key] = practitionerName(p); })
+          .catch(function () { console.warn("Prescriber lookup failed"); });
+      }));
+      return names;
+    }
+
+    function prescriberName(ref) {
+      if (!ref) return "";
+      var name = (app.prescribers && app.prescribers[refKey(ref)]) || ref.display || "";
+      return name.replace(/([^\d\s])\d+\b/g, "$1").trim();   // Synthea adds digits to names
+    }
+
+    function rxnormCode(m) {
+      var cc = m.medicationCodeableConcept || (m.medicationReference && m.medicationReference.code);
+      var c = cc && (cc.coding || []).filter(function (x) { return x && /rxnorm/i.test(x.system || "") && x.code; })[0];
+      return c ? c.code : "";
     }
 
     function medicationName(m) {
@@ -1706,29 +1744,46 @@
       if (past) body.appendChild(past);
     }
 
+    var MED_STATUS = {
+      active: ["Active", "badge-ok"], "on-hold": ["On hold", "badge-neutral"], completed: ["Completed", "badge-neutral"],
+      stopped: ["Stopped", "badge-stopped"], cancelled: ["Cancelled", "badge-neutral"], draft: ["Draft", "badge-neutral"], unknown: ["Status unknown", "badge-neutral"]
+    };
+
+    // One medicine: name and status badge on one line, then directions,
+    // prescribed date and prescriber (the RxNorm code when there are no directions).
     function describeMedication(m) {
-      var children = [el("span", { className: "item-title", text: m.name })];
-      if (m.status === "on-hold") children.push(el("span", { className: "badge badge-neutral", text: "On hold" }));
+      var badges = [];
+      var st = MED_STATUS[m.status];
+      if (st) badges.push(el("span", { className: "badge " + st[1], text: st[0] }));
       var answer = app.review && app.review.meds[itemId(m)];
-      if (answer && !app.reviewRendering) children.push(el("span", { className: "badge " + (answer.status === "stopped" ? "badge-stopped" : "badge-you"), text: MED_BADGES[answer.status] }));
+      if (answer && !app.reviewRendering) badges.push(el("span", { className: "badge " + (answer.status === "stopped" ? "badge-stopped" : "badge-you"), text: MED_BADGES[answer.status] }));
+      var children = [el("span", { className: "med-row" }, [el("span", { className: "item-title", text: m.name }), badges.length ? el("span", { className: "med-badges" }, badges) : null])];
       if (answer && answer.status === "changed" && answer.note && !app.reviewRendering) children.push(el("span", { className: "sub", text: "You take it now: " + answer.note }));
-      var meta = [m.dose, m.date ? "Prescribed " + fmtDate(m.date) : ""].filter(Boolean).join(" · ");
+      var meta = [
+        m.dose ? "Directions: " + m.dose : "",
+        m.date ? "Prescribed: " + fmtDate(m.date) : "",
+        m.prescriber ? "Prescriber: " + m.prescriber : "",
+        !m.dose && m.rxnorm ? "RxNorm: " + m.rxnorm : ""
+      ].filter(Boolean).join(" · ");
       if (meta) children.push(el("span", { className: "sub", text: meta }));
       return children;
     }
 
+    // Prescribed medications: current ones first, then the five most recent
+    // stopped or completed ones; older ones fold away. Then what the patient added.
     function renderMedications(meds) {
       var body = $("medications-body");
-      if (sectionMessage(body, meds.ok, meds.current.length ? "" : "No current medications recorded.", "medications")) {
-        if (!meds.ok) return;
-      } else {
-        body.appendChild(itemList(meds.current, describeMedication));
-      }
+      if (sectionMessage(body, meds.ok, "", "medications")) return;
+      body.appendChild(el("h3", { className: "med-h", text: "Prescribed medications" }));
+      var shown = meds.current.concat(meds.past.slice(0, 5));
+      if (!meds.current.length) body.appendChild(el("p", { className: "muted", text: "No current medications recorded." }));
+      if (shown.length) body.appendChild(itemList(shown, describeMedication));
+      var older = pastDetails("Older prescriptions", meds.past.slice(5), describeMedication);
+      if (older) body.appendChild(older);
       if (app.review && app.review.addedMeds.length) {
-        body.appendChild(itemList(app.review.addedMeds, function (t) { return [el("span", { className: "item-title", text: t }), el("span", { className: "badge badge-new", text: "Added by you" }), el("span", { className: "sub", text: "Not in your record" })]; }));
+        body.appendChild(el("h3", { className: "med-h", text: "Added by you" }));
+        body.appendChild(itemList(app.review.addedMeds, function (t) { return [el("span", { className: "med-row" }, [el("span", { className: "item-title", text: t }), el("span", { className: "med-badges" }, [el("span", { className: "badge badge-new", text: "Added by you" })])]), el("span", { className: "sub", text: "Not in your record" })]; }));
       }
-      var past = pastDetails("Stopped or completed medications", meds.past, describeMedication);
-      if (past) body.appendChild(past);
     }
 
     function renderImmunizations(imms) {

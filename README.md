@@ -65,7 +65,8 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
 | Patient | `Patient/{id}` (via `client.patient.read()`) | Name, gender, MRN (the `identifier` whose type is `MR`, masked to its last 4 characters with a **Show** button; other identifiers such as SSN are never shown), birth date, age, deceased date; prefills phone, email, address, emergency contact (`contact`) and provider (`generalPractitioner`) |
 | Condition | `Condition?patient={id}&_count=100` | Active conditions; resolved ones in a collapsible history |
 | AllergyIntolerance | `AllergyIntolerance?patient={id}&_count=100` | Allergy alert, with reaction and high-risk criticality |
-| MedicationRequest | `MedicationRequest?patient={id}&_count=100` | Current medications and dosage; stopped ones in history |
+| MedicationRequest | `MedicationRequest?patient={id}&_count=100` | Medications: each prescription with a status badge (Active, Completed, Stopped…), directions, prescribed date (`authoredOn`), prescriber and, when there are no directions, the RxNorm code. Current ones first, then the five most recent past ones; older ones fold away |
+| Practitioner (prescribers) | `Practitioner/{id}` | The prescriber named in `MedicationRequest.requester`. Names already included by the Encounter search are reused; others are read one at a time (at most 10). If one can't be read, the prescriber is left out |
 | Medication | `Medication/{id}`, fetched by fhirclient's `resolveReferences: ["medicationReference"]` | Medication names stored as a separate resource |
 | Immunization | `Immunization?patient={id}&_count=100` | Vaccines, newest first |
 | Observation | `Observation?patient={id}&category=laboratory,vital-signs&_sort=-date&_count=100` | Latest result per test, previous value, High/Low label, normal range |
