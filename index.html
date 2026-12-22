@@ -134,6 +134,8 @@
     .visit-list { margin: .8rem 0 0; display: grid; gap: .55rem; }
     .visit-list dt { font-weight: 700; }
     .visit-list dd { margin: .1rem 0 0; }
+    .care-item { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+    .care-item .badge { margin-left: 0; flex: none; }
 
     /* ---------------- Landing (signed out) ---------------- */
     .landing { padding: 2.5rem 0 3rem; }
@@ -168,6 +170,11 @@
     .facts { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: .45rem 0 0; padding: 0; list-style: none; color: var(--on-spruce-muted); font-size: .98rem; }
     .facts strong { color: var(--on-spruce); font-weight: 700; overflow-wrap: anywhere; }
     .facts li { min-width: 0; }
+    .mrn { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 .4rem; }
+    .mrn-value { letter-spacing: .02em; }
+    .mrn-toggle { font: inherit; font-size: .88rem; color: var(--on-spruce); background: transparent; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; padding: .05rem .6rem; min-height: 28px; cursor: pointer; position: relative; }
+    .mrn-toggle::before { content: ""; position: absolute; inset: -8px -4px; }   /* 44 px touch target */
+    .mrn-toggle:hover { border-color: var(--on-spruce); }
     .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1px; margin: 1.5rem 0 0; padding: 0; list-style: none; background: rgba(255,255,255,.14); border-radius: var(--r-panel); overflow: hidden; }
     .tile { background: var(--spruce); padding: .8rem 1.1rem; }
     .tile-label { display: block; font-size: .88rem; color: var(--on-spruce-muted); }
@@ -330,6 +337,14 @@
       .results-table th, .results-table td { display: block; border: 0; padding: .15rem 0; }
       .results-table td[data-label]::before { content: attr(data-label) ": "; font-weight: 700; color: var(--muted); }
     }
+    /* Jump links */
+    .jump { margin: 1rem 0 1.25rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-panel); padding: .75rem; }
+    .jump ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); gap: .5rem; }
+    .jump a { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px; padding: .35rem .75rem; border: 1.5px solid var(--line-strong); border-radius: 999px; color: var(--lagoon); font-weight: 700; font-size: .95rem; text-decoration: none; background: var(--paper); }
+    .jump a:hover { background: var(--lagoon-soft); border-color: var(--lagoon); }
+    @media (max-width: 600px) { .jump ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    /* Keep a jumped-to section clear of the sticky top bar */
+    #summary, #allergy-alert, .section { scroll-margin-top: 6rem; }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
@@ -510,6 +525,25 @@
 
         <div id="allergy-alert" class="alert alert-neutral" role="note"></div>
 
+        <!-- Jump links: one per section of the page -->
+        <nav class="jump no-print" id="jump-links" aria-label="Jump to a section">
+          <ul>
+            <li><a href="#summary">Summary</a></li>
+            <li><a href="#allergy-alert">Allergies</a></li>
+            <li><a href="#visit-section">Last visit</a></li>
+            <li><a href="#whatsnew-section">What's new</a></li>
+            <li><a href="#results-section">Results</a></li>
+            <li><a href="#conditions-section">Conditions</a></li>
+            <li><a href="#medications-section">Medications</a></li>
+            <li><a href="#review-section">Review my list</a></li>
+            <li><a href="#immunizations-section">Vaccines</a></li>
+            <li><a href="#care-section">Care team</a></li>
+            <li><a href="#details-section">My details</a></li>
+            <li><a href="#intake-section">Check-in form</a></li>
+            <li><a href="#share-section">Check-in pass</a></li>
+          </ul>
+        </nav>
+
         <div class="dash">
           <div class="dash-main">
             <section class="section" id="visit-section" aria-labelledby="visit-title">
@@ -570,6 +604,11 @@
             <section class="section not-card" id="immunizations-section" aria-labelledby="immunizations-title">
               <h2 id="immunizations-title">Vaccines</h2>
               <div id="immunizations-body"></div>
+            </section>
+
+            <section class="section" id="care-section" aria-labelledby="care-title">
+              <h2 id="care-title">Care team &amp; clinics</h2>
+              <div id="care-body"></div>
             </section>
 
             <section class="section card-only" aria-label="Emergency contact">
@@ -1009,10 +1048,12 @@
         searchAll("MedicationRequest", "MedicationRequest?patient=" + enc(pid) + "&_count=100", { resolveReferences: ["medicationReference"] }),
         searchAll("Immunization", "Immunization?patient=" + enc(pid) + "&_count=100"),
         searchAll("Observation", "Observation?patient=" + enc(pid) + "&category=laboratory,vital-signs&_sort=-date&_count=100"),
-        searchAll("Encounter", "Encounter?patient=" + enc(pid) + "&_sort=-date&_count=10", { pageLimit: 1 })
+        searchEncounters("Encounter?patient=" + enc(pid) + "&_sort=-date&_count=100" +
+          "&_include=Encounter:service-provider&_include=Encounter:participant&_include=Encounter:location")
       ]);
       app.raw = { conditions: found[0].items, medications: found[2].items, immunizations: found[3].items, observations: found[4].items };
       app.visit = prepareLastVisit(found[5]);
+      app.care = prepareCareTeam(found[5]);
 
       app.data = {
         conditions: prepareConditions(found[0]),
@@ -1029,6 +1070,7 @@
       renderMedications(app.data.medications);
       renderImmunizations(app.data.immunizations);
       renderLastVisit(app.visit);
+      renderCareTeam(app.care);
       setupWhatsNew(pid);
       app.caregiver = loadCaregiver();
       applyCaregiver();
@@ -1038,6 +1080,7 @@
       renderAllergyAlert(app.data.allergies);
       renderMedications(app.data.medications);
       renderCardContact();
+      updateJumpLinks();
 
       setStatus("Your health summary is ready.");
       $("status").classList.add("done");
@@ -1177,6 +1220,22 @@
     // Runs one FHIR search, following up to MAX_PAGES pages, and returns
     // { ok, items }. A failed search returns ok: false so the page can say
     // "couldn't load" instead of wrongly saying "none recorded".
+    // Encounter search that keeps the resources pulled in by _include
+    // (Organization, Practitioner, Location) next to the encounters.
+    function searchEncounters(url) {
+      return app.client.request(url, { pageLimit: MAX_PAGES, flat: true })
+        .then(function (items) {
+          var all = Array.isArray(items) ? items : [];
+          return { ok: true, items: all.filter(function (r) { return r && r.resourceType === "Encounter"; }),
+                   included: all.filter(function (r) { return r && r.resourceType !== "Encounter"; }) };
+        })
+        .catch(function (error) {
+          if (isAuthError(error)) app.sessionExpired = true;
+          console.warn("Encounter search failed");
+          return { ok: false, items: [], included: [], error: error };
+        });
+    }
+
     function searchAll(type, url, extra) {
       var options = Object.assign({ pageLimit: MAX_PAGES, flat: true }, extra || {});
       return app.client.request(url, options)
@@ -1444,6 +1503,24 @@
       return mr ? String(mr.value) : "";
     }
 
+    // The MRN is masked to its last 4 characters; "Show" reveals it on request
+    // (for example, to read it out to a clinic). It is never read aloud.
+    function maskMrn(mrn) { return mrn.length > 4 ? "••••" + mrn.slice(-4) : mrn; }
+    function mrnFact(mrn) {
+      if (!mrn) return el("li", {}, ["MRN: ", el("strong", { text: "Not recorded" })]);
+      var value = el("strong", { className: "mrn-value", text: maskMrn(mrn), attrs: { "aria-label": "ending in " + mrn.slice(-4).split("").join(" ") } });
+      var toggle = el("button", { className: "mrn-toggle no-print", text: "Show", attrs: { type: "button", "aria-pressed": "false", "aria-label": "Show full MRN" } });
+      toggle.addEventListener("click", function () {
+        var shown = toggle.getAttribute("aria-pressed") !== "true";
+        value.textContent = shown ? mrn : maskMrn(mrn);
+        if (shown) value.removeAttribute("aria-label"); else value.setAttribute("aria-label", "ending in " + mrn.slice(-4).split("").join(" "));
+        toggle.textContent = shown ? "Hide" : "Show";
+        toggle.setAttribute("aria-pressed", String(shown));
+        toggle.setAttribute("aria-label", shown ? "Hide full MRN" : "Show full MRN");
+      });
+      return el("li", { className: "mrn" }, ["MRN: ", value, toggle]);
+    }
+
     function renderIdentity(patient) {
       var name = formatName(patient);
       $("record-title").textContent = name ? "Health summary for " + name : "Health summary";
@@ -1453,7 +1530,7 @@
       $("avatar").textContent = initials;
       var gender = patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "Not recorded";
       var died = deceasedInfo(patient);
-      var facts = [["Gender", gender], ["MRN", medicalRecordNumber(patient) || "Not recorded"], ["Born", fmtDate(patient.birthDate) || "Not recorded"]];
+      var facts = [["Gender", gender], ["MRN", ""], ["Born", fmtDate(patient.birthDate) || "Not recorded"]];
       if (died) {
         facts.push(["Died", fmtDate(died.date) || "Date not recorded"]);
         if (died.date && formatAge(patient.birthDate, died.date)) facts.push(["Age at death", formatAge(patient.birthDate, died.date)]);
@@ -1462,7 +1539,10 @@
       }
       facts.push(["Summary prepared", fmtDate(new Date().toISOString())]);
       var list = clear($("identity-facts"));
-      facts.forEach(function (f) { list.appendChild(el("li", {}, [f[0] + ": ", el("strong", { text: f[1] })])); });
+      facts.forEach(function (f) {
+        if (f[0] === "MRN") { list.appendChild(mrnFact(medicalRecordNumber(patient))); return; }
+        list.appendChild(el("li", {}, [f[0] + ": ", el("strong", { text: f[1] })]));
+      });
     }
 
     // For a deceased patient: shows a respectful notice (with the date of death
@@ -1708,7 +1788,8 @@
       var type = (Array.isArray(e.type) && e.type.length && codeText(e.type[0])) || ENCOUNTER_CLASS[e.class && e.class.code] || "Visit";
       var when = e.period && (e.period.start || e.period.end);
       var meta = [fmtDate(when) || "Date not recorded", ENCOUNTER_CLASS[e.class && e.class.code] && ENCOUNTER_CLASS[e.class.code] !== type ? ENCOUNTER_CLASS[e.class.code] : "",
-        visitDuration(e.period), (e.serviceProvider && e.serviceProvider.display) || (Array.isArray(e.location) && e.location[0] && e.location[0].location && e.location[0].location.display) || ""].filter(Boolean).join(" · ");
+        visitDuration(e.period), (e.serviceProvider && e.serviceProvider.display) ||
+          (app.care && app.care.byKey[refKey(e.serviceProvider)] && app.care.byKey[refKey(e.serviceProvider)].name) || (Array.isArray(e.location) && e.location[0] && e.location[0].location && e.location[0].location.display) || ""].filter(Boolean).join(" · ");
       var reasons = (e.reasonCode || []).map(codeText).filter(Boolean);
       body.appendChild(el("p", { className: "visit-title" }, [el("strong", { text: type })]));
       body.appendChild(el("p", { className: "sub", text: meta }));
@@ -1727,6 +1808,109 @@
         dl.appendChild(el("dd", { text: shown.join(" · ") + (more > 0 ? " · and " + more + " more" : "") }));
       });
       body.appendChild(dl);
+    }
+
+    // Jump links: after a jump, focus moves to the section (so keyboard and
+    // screen-reader users land there too). Links to hidden sections are hidden.
+    document.querySelectorAll("#jump-links a").forEach(function (a) {
+      a.addEventListener("click", function () {
+        var target = document.getElementById(a.getAttribute("href").slice(1));
+        if (!target) return;
+        if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        setTimeout(function () { target.focus({ preventScroll: true }); }, 0);
+      });
+    });
+    function updateJumpLinks() {
+      document.querySelectorAll("#jump-links a").forEach(function (a) {
+        var target = document.getElementById(a.getAttribute("href").slice(1));
+        a.parentNode.hidden = !target || target.hidden || !!target.closest("[hidden]");
+      });
+    }
+
+    // ------------------------------------------------------------------
+    // Care team & clinics: the facilities (Organization), places (Location)
+    // and clinicians (Practitioner) named on the patient's visits, read with
+    // _include on the Encounter search, with how often and when last seen.
+    // ------------------------------------------------------------------
+    function refKey(ref) { return ref && ref.reference ? ref.reference.split("/").slice(-2).join("/") : ""; }
+    function formatAddress(a) {
+      if (!a) return "";
+      return [(a.line || []).join(", "), a.city, [a.state, a.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    }
+    function formatPhone(telecom) {
+      var t = (telecom || []).filter(function (x) { return x && x.system === "phone" && x.value; })[0];
+      if (!t) return "";
+      var d = String(t.value).replace(/\D/g, "");
+      return d.length === 10 ? d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6) : String(t.value);
+    }
+    function practitionerName(p) {
+      var n = (p.name || [])[0];
+      if (!n) return "";
+      if (n.text) return n.text;
+      return [(n.prefix || []).join(" "), (n.given || []).join(" "), n.family].filter(Boolean).join(" ");
+    }
+
+    function prepareCareTeam(res) {
+      var byKey = {};
+      res.included.forEach(function (r) { if (r && r.resourceType && r.id) byKey[r.resourceType + "/" + r.id] = r; });
+      var people = {}, order = [];
+      function note(ref, kind, when) {
+        var key = refKey(ref);
+        if (key && ["Organization", "Practitioner", "Location"].indexOf(key.split("/")[0]) < 0) return;
+        if (!key && ref && ref.display) key = kind + "|" + ref.display;   // named only, no reference
+        if (!key) return;
+        if (!people[key]) {
+          var r = byKey[key], name = "", detail = "", phone = "";
+          if (r && r.resourceType === "Practitioner") {
+            name = practitionerName(r);
+            var q = (r.qualification || [])[0];
+            detail = [q && codeText(q.code), formatAddress((r.address || [])[0])].filter(Boolean).join(" · ");
+            phone = formatPhone(r.telecom);
+          } else if (r) {
+            name = r.name || "";
+            detail = formatAddress(Array.isArray(r.address) ? r.address[0] : r.address);
+            phone = formatPhone(r.telecom);
+          }
+          name = name || ref.display || "";
+          if (!name) return;               // nothing we can show for this reference
+          people[key] = { key: key, kind: kind, name: name, detail: detail, phone: phone, visits: 0, last: "" };
+          order.push(key);
+        }
+        var p = people[key];
+        p.visits += 1;
+        if (when && (!p.last || when > p.last)) p.last = when;
+      }
+      res.items.forEach(function (e) {
+        if (["entered-in-error", "cancelled"].indexOf(e.status) >= 0) return;
+        var when = (e.period && (e.period.start || e.period.end)) || "";
+        note(e.serviceProvider, "Facility", when);
+        (e.location || []).forEach(function (l) { note(l.location, "Location", when); });
+        (e.participant || []).forEach(function (p) { note(p.individual, "Clinician", when); });
+      });
+      var list = order.map(function (k) { return people[k]; });
+      var rank = { Facility: 0, Location: 1, Clinician: 2 };
+      list.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || b.visits - a.visits || (b.last > a.last ? 1 : -1); });
+      return { ok: res.ok, list: list, byKey: byKey };
+    }
+
+    function renderCareTeam(team) {
+      var body = clear($("care-body"));
+      if (!team.ok) {
+        body.appendChild(el("p", { className: "error-text", text: "We couldn't load your care team right now. Your record may still list them, so please check with your clinic." }));
+        return;
+      }
+      if (!team.list.length) { body.appendChild(el("p", { className: "muted", text: "No clinics or clinicians are recorded on your visits." })); return; }
+      var ul = el("ul", { className: "list care-list" });
+      team.list.forEach(function (p) {
+        var meta = [p.detail, p.phone ? "Phone " + p.phone : ""].filter(Boolean).join(" · ");
+        var seen = (p.visits === 1 ? "1 visit" : p.visits + " visits") + (p.last ? " · last " + fmtDate(p.last) : "");
+        ul.appendChild(el("li", { className: "care-item" }, [
+          el("div", {}, [el("span", { className: "item-title", text: p.name }), meta ? el("span", { className: "sub", text: meta }) : null, el("span", { className: "sub", text: seen })]),
+          el("span", { className: "badge " + (p.kind === "Clinician" ? "badge-new" : "badge-neutral"), text: p.kind })
+        ]));
+      });
+      body.appendChild(ul);
+      body.appendChild(el("p", { className: "hint", text: "From the facilities and clinicians named on your visits. Contact details are as recorded and may be out of date." }));
     }
 
     // ------------------------------------------------------------------
