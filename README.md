@@ -19,7 +19,7 @@ A patient-facing SMART on FHIR app that gives patients **one health summary, che
 **Quick check (about one minute):**
 
 1. Open `https://annrjohn.github.io/CarryCare/`, select **Try the demo patient: Mrs. Reyna Ziemann**, then **Approve** on the sandbox screen.
-2. Look for **Health summary for Reyna Ziemann** and the **Check-in pass** on the right. That's how you know you're in.
+2. Look for **Health summary for Reyna Ziemann** with the summary counts and allergy banner under it. That's how you know you're in.
 3. Select **Check in now** in the top bar. A QR code appears with **Expires in 14:59** counting down.
 
 Full walkthrough:
