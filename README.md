@@ -48,9 +48,8 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
 - See **What's new**: items added to the record since they last opened CarryCare on this device, or in the latest 3 or 12 months of the record. New results carry a **New** badge.
 - Turn on **Caregiver mode** ("Managing this record for someone else?") as a parent, guardian or family member. The pass and the shared PDFs then say who shared it ("Shared by Ana Lopez (Daughter), caregiver").
 - **Share with family instead**: a 7-day link with allergies, medications, conditions and personal details, to send to a family member or caregiver.
-- Use the app in **English or French** (button in the top bar).
 
-**Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign; newest-first results with flags, ranges and trends; current vs. past filtering; the two patient forms; the CMS Kill the Clipboard bundle with PDFs; expiring, revocable QR codes; a patient chooser; handling for deceased patients; What's new; caregiver mode and family sharing; and a French version.
+**Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign; newest-first results with flags, ranges and trends; current vs. past filtering; the two patient forms; the CMS Kill the Clipboard bundle with PDFs; expiring, revocable QR codes; a patient chooser; handling for deceased patients; What's new; and caregiver mode with family sharing.
 
 ## Requirement 2: FHIR data retrieval and use
 
@@ -99,7 +98,6 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 - Patient-entered details are labelled in the shared PDF as reported by the patient and "not verified against the official record".
 - **Limitations shown to the user:** each search reads up to 3 pages of 100; the app does not check for drug interactions; data is shown as the sandbox recorded it.
 - **What's new:** the sandbox's records end around 2020, so "the last 12 months" of the calendar would be empty. CarryCare instead offers "since I last opened CarryCare" (stored per patient in this browser) or the latest 3 or 12 months **of the record**, and the note under the menu states the exact date range shown.
-- **French:** all interface text, messages, dates and numbers switch to Canadian French (`fr-CA`), and `<html lang>` changes so screen readers pronounce it correctly. Data from the record (condition, medication and test names as coded) stays as recorded. PDFs and shared files stay in English because they are read by clinic staff.
 - **Accessibility:** the typeface is Atkinson Hyperlegible (designed for low-vision readers). Semantic headings, a skip link, table captions with row and column headers, live regions for loading and errors, visible focus, 44 px touch targets, dark mode, reduced motion and a stacked phone layout.
 
 ## Requirement 5: Responsible development
@@ -141,8 +139,8 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Start page, redirect target and the whole app: summary, What's new, caregiver mode, forms, PDFs, check-in pass, sharing and the English/French text. |
-| `launch.html` | Starts patient standalone sign-in with `FHIR.oauth2.authorize()`; supports `?demo=1`, `?patient={id}` and `?picker=1`. Follows the same English/French setting. |
+| `index.html` | Start page, redirect target and the whole app: summary, What's new, caregiver mode, forms, PDFs, check-in pass, sharing. |
+| `launch.html` | Starts patient standalone sign-in with `FHIR.oauth2.authorize()`; supports `?demo=1`, `?patient={id}` and `?picker=1`. |
 | `demo-patients.js` | The demo patient list on the start page. Edit it to change, add or reorder demo patients. |
 | `health.html` | Static hosting check. |
 | `docs/` | Screenshots for this README. |

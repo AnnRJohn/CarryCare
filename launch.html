@@ -27,45 +27,6 @@
     :focus-visible { outline: 3px solid var(--lagoon); outline-offset: 2px; }
     [hidden] { display: none !important; }
   </style>
-  <script>
-    // English / Français for the sign-in page (same setting as the app).
-    (function () {
-      var fr = false;
-      try { fr = localStorage.getItem("carrycare-lang") === "fr"; } catch (e) { /* storage blocked */ }
-      if (!fr) return;
-      document.documentElement.lang = "fr-CA";
-      var FR = {
-        "Starting patient sign-in…": "Connexion du patient en cours…",
-        "You are leaving CarryCare for the SMART sandbox. Sign in there as a sandbox patient, and the sandbox will send you back to your summary.": "Vous quittez CarryCare pour l'environnement de test SMART. Connectez-vous comme patient de test : l'environnement vous ramènera ensuite à votre résumé.",
-        "Browse all sandbox patients": "Parcourir tous les patients de test",
-        "The sandbox login list only shows 10 patients, and many are test records. The patient browser lets you search all of the realistic synthetic patients.": "La liste de connexion de l'environnement de test n'affiche que 10 patients, dont plusieurs dossiers d'essai. Le navigateur de patients permet de chercher parmi tous les patients fictifs réalistes.",
-        "Or use a demo patient": "Ou utilisez un patient de démo", "Back to CarryCare": "Retour à CarryCare",
-        "Could not start sign-in": "Impossible de lancer la connexion",
-        "The SMART sandbox could not be reached. Check your internet connection and try again.": "Impossible de joindre l'environnement de test SMART. Vérifiez votre connexion Internet et réessayez.",
-        "Pick one patient in the new window, then press its submit button.": "Choisissez un patient dans la nouvelle fenêtre, puis appuyez sur son bouton de confirmation.",
-        "The browser blocked the patient window. Allow popups for this site and try again.": "Le navigateur a bloqué la fenêtre des patients. Autorisez les fenêtres contextuelles pour ce site et réessayez.",
-        "No patient selected. Try again, or go back to CarryCare.": "Aucun patient choisi. Réessayez ou retournez à CarryCare.",
-        "Signing in as the selected sandbox patient…": "Connexion en tant que patient de test choisi…",
-        "That patient id doesn't look right. Go back and choose a patient from the list.": "Cet identifiant de patient semble incorrect. Retournez à la liste et choisissez un patient.",
-        "Choose a sandbox patient": "Choisir un patient de test",
-        "Search the SMART sandbox and pick one synthetic patient. CarryCare then signs in as that person.": "Cherchez dans l'environnement de test SMART et choisissez un patient fictif. CarryCare se connecte ensuite en tant que cette personne."
-      };
-      function tr(t) {
-        if (FR[t]) return FR[t];
-        var m = /^Signing in as (.+) \(synthetic data\)…$/.exec(t);
-        return m ? "Connexion en tant que " + (m[1] === "the selected sandbox patient" ? "patient de test choisi" : m[1]) + " (données fictives)…" : t;
-      }
-      function run(root) {
-        var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n;
-        while ((n = w.nextNode())) { var c = n.nodeValue.trim(); if (c) { var f = tr(c); if (f !== c) n.nodeValue = f; } }
-      }
-      document.addEventListener("DOMContentLoaded", function () {
-        run(document.body);
-        new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === "characterData") { var c = m.target.nodeValue.trim(), f = tr(c); if (f !== c) m.target.nodeValue = f; } else m.addedNodes.forEach(function (x) { run(x.nodeType === 3 ? x.parentNode : x); }); }); })
-          .observe(document.body, { subtree: true, childList: true, characterData: true });
-      });
-    })();
-  </script>
 </head>
 <body>
   <div class="bar"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="1" y="5" width="30" height="22" rx="6" fill="#F2C14E"/><circle cx="1" cy="16" r="3.2" fill="#0F3D3E"/><circle cx="31" cy="16" r="3.2" fill="#0F3D3E"/><path d="M10 16.5l4 4 8-9" fill="none" stroke="#0F3D3E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>CarryCare</div>
