@@ -259,6 +259,26 @@
     .added-list { margin-top: .3rem; }
     .added-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
     .added-item .badge { margin-left: 0; }
+    .trusted-list { margin-bottom: .8rem; }
+    .trusted-person { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem 1rem; flex-wrap: wrap; }
+    .trusted-person .who { flex: 1 1 16rem; min-width: 0; }
+    .trusted-person .badge { margin-left: 0; }
+    .trusted-person .med-badges { align-items: center; }
+    .trusted-form p:empty { display: none; }
+    .trusted-form, .trusted-new { border: 1.5px solid var(--line-strong); border-radius: 12px; padding: 1rem; margin-top: .8rem; display: grid; gap: .9rem; }
+    .trusted-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+    .trusted-form > *, .trusted-new > * { min-width: 0; }
+    .trusted-form input[type="text"], .trusted-form select, .trusted-new input { width: 100%; max-width: 100%; }
+    @media (max-width: 480px) { .trusted-form, .trusted-new { padding: .75rem; } }
+    .trusted-form legend { font-weight: 700; margin-bottom: .4rem; }
+    .role-choices { display: grid; gap: .5rem; }
+    .role-choices label { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; border: 1.5px solid var(--line); border-radius: 10px; padding: .6rem .75rem; cursor: pointer; }
+    .role-choices label:has(input:checked) { border-color: var(--lagoon); background: var(--lagoon-soft); }
+    .role-choices input, .consent-check input { margin-top: .25rem; flex: none; }
+    .consent-check { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; }
+    .trusted-new { border-color: var(--lagoon); background: var(--lagoon-soft); }
+    .trusted-new p { margin: 0; }
+    .trusted-log-wrap { margin-top: 1rem; }
     .btn-small { min-height: 38px; padding: .25rem .8rem; font-size: .92rem; }
     .allergy-you { font-weight: 400; }
     .caregiver-line { margin: .5rem 0 0; }
@@ -450,7 +470,7 @@
         <ol class="steps" aria-label="How it works">
           <li><strong>Bring it together</strong><span>Allergies, medications, conditions, vaccines and results from your health record, in one place.</span></li>
           <li><strong>Check it's right</strong><span>Mark medicines you've stopped or take differently, confirm your allergies, and add anything missing.</span></li>
-          <li><strong>Share it safely</strong><span>A QR code for the clinic or a 7-day link for family. Links expire, and you can stop sharing at any time.</span></li>
+          <li><strong>Share it safely</strong><span>A QR code for the clinic, or a link for people you trust. Links expire, and you can withdraw access at any time.</span></li>
         </ol>
 
         <!-- Patient dropdown: demo patients first, then every realistic synthetic
@@ -546,6 +566,7 @@
             <li><a href="#review-section">Review my list</a></li>
             <li><a href="#details-section">My details</a></li>
             <li><a href="#intake-section">Check-in form</a></li>
+            <li><a href="#trusted-section">People I trust</a></li>
             <li><a href="#share-section">Check-in pass</a></li>
           </ul>
         </nav>
@@ -696,6 +717,72 @@
               </div>
             </section>
 
+            <!-- People I trust: express consent to share chosen parts of the record
+                 with a named person, for a limited time, withdrawable at any time. -->
+            <section class="section not-card no-print" id="trusted-section" aria-labelledby="trusted-title">
+              <h2 id="trusted-title">People I trust</h2>
+              <p class="hint">Choose who else can see your health information, what each person sees and for how long. Sharing it with family or friends needs your consent, and you can withdraw access at any time.</p>
+              <ul class="list trusted-list" id="trusted-list"></ul>
+              <p class="muted" id="trusted-empty">You haven't given anyone access yet.</p>
+              <p class="error-text" id="trusted-error" role="alert"></p>
+
+              <button class="btn" type="button" id="trusted-open" aria-expanded="false" aria-controls="trusted-form">Add a person</button>
+              <div class="trusted-form" id="trusted-form" hidden>
+                <div class="field-row">
+                  <div class="field"><label for="tp-name">Their name</label><input id="tp-name" type="text" autocomplete="off" maxlength="80"></div>
+                  <div class="field"><label for="tp-relationship">Relationship to you</label><input id="tp-relationship" type="text" autocomplete="off" maxlength="60" placeholder="For example: Daughter, Spouse, Friend"></div>
+                </div>
+                <fieldset>
+                  <legend>Their role</legend>
+                  <div class="role-choices" id="tp-roles">
+                    <label><input type="radio" name="tp-role" value="sdm"> <span><strong>Substitute decision-maker</strong><span class="sub">Can make health decisions for you if you're not able to, such as your attorney for personal care or a close family member.</span></span></label>
+                    <label><input type="radio" name="tp-role" value="caregiver" checked> <span><strong>Caregiver</strong><span class="sub">Helps with your day-to-day care, like medicines and appointments.</span></span></label>
+                    <label><input type="radio" name="tp-role" value="family"> <span><strong>Family member or friend</strong><span class="sub">Kept informed about your health.</span></span></label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>What they can see</legend>
+                  <div class="checks" id="tp-sections">
+                    <label><input type="checkbox" name="tp-share" value="allergies"> Allergies</label>
+                    <label><input type="checkbox" name="tp-share" value="medications"> Medications</label>
+                    <label><input type="checkbox" name="tp-share" value="conditions"> Conditions</label>
+                    <label><input type="checkbox" name="tp-share" value="immunizations"> Vaccines</label>
+                    <label><input type="checkbox" name="tp-share" value="results"> Recent results</label>
+                    <label><input type="checkbox" name="tp-share" value="details"> Personal details</label>
+                  </div>
+                  <p class="hint" style="margin:.3rem 0 0;">Share only what they need. The choices change with the role, and you can adjust them.</p>
+                </fieldset>
+                <div class="field">
+                  <label for="tp-duration">For how long</label>
+                  <select id="tp-duration">
+                    <option value="86400">1 day</option>
+                    <option value="604800" selected>7 days</option>
+                  </select>
+                  <p class="hint" style="margin:.3rem 0 0;">7 days is the longest this demo allows. Access ends on its own after that.</p>
+                </div>
+                <label class="consent-check"><input type="checkbox" id="tp-consent"> <span>I agree to share the information I've chosen with this person. I understand they can see it until access ends, and that I can withdraw access at any time.</span></label>
+                <div class="intake-actions">
+                  <button class="btn btn-primary" type="button" id="tp-grant">Give access</button>
+                  <button class="btn" type="button" id="tp-cancel">Cancel</button>
+                </div>
+                <p class="error-text" id="tp-error" role="alert"></p>
+                <p class="hint" id="tp-status" aria-live="polite"></p>
+              </div>
+
+              <div class="trusted-new" id="trusted-new" hidden>
+                <p><strong id="trusted-new-title"></strong></p>
+                <p class="hint">Send this link to them yourself, for example by text or email. CarryCare shows it only once and doesn't keep it. Anyone with the link can open it until access ends, so send it only to this person.</p>
+                <div class="link-row"><label for="trusted-new-link" style="position:absolute;left:-9999px;">Access link</label><input id="trusted-new-link" type="text" readonly></div>
+                <div class="intake-actions"><button class="btn" type="button" id="trusted-copy">Copy link</button><button class="btn" type="button" id="trusted-done">Done</button></div>
+              </div>
+
+              <details class="trusted-log-wrap">
+                <summary>Access history</summary>
+                <ul class="list" id="trusted-log"></ul>
+              </details>
+              <p class="hint">This list and its history stay in this browser after you sign out, so you can withdraw access later. They hold names and dates only, not your health information. A clinic may ask for proof before treating someone as your substitute decision-maker.</p>
+            </section>
+
             <p class="disclaimer">CarryCare helps you check in and prepare for your visit. It doesn't replace medical advice and doesn't check for drug interactions. This demo doesn't verify your identity; a real Kill the Clipboard app verifies it with a high-assurance credential before sharing.</p>
           </div>
 
@@ -733,12 +820,10 @@
                       <option value="900" selected>At the front desk (15 minutes)</option>
                       <option value="172800">Before my visit (48 hours)</option>
                       <option value="604800">Ongoing care (7 days)</option>
-                      <option value="604800-family">Family or a caregiver (7 days)</option>
                     </select>
                   </div>
                   <button class="btn btn-primary" type="button" id="share-btn" style="width:100%;">Create QR code</button>
-                  <button class="btn" type="button" id="share-family" style="width:100%;margin-top:.5rem;">Share with family instead</button>
-                  <p class="hint" style="margin:.35rem 0 0;">A 7-day link with your allergies, medications, conditions and personal details, including your emergency contact.</p>
+                  <p class="hint" style="margin:.5rem 0 0;">Sharing with family, a caregiver or your substitute decision-maker? Use <a href="#trusted-section">People I trust</a>, where you choose what each person sees and can withdraw access.</p>
                   <p id="share-error" class="error-text" role="alert"></p>
                 </div>
                 <p id="share-status" class="hint" aria-live="polite" style="margin:.25rem 0 0;"></p>
@@ -1083,6 +1168,7 @@
       setupForm("details", pid, recordDetails(app.patient));
       setupForm("intake", pid);
       setupReview();
+      setupTrusted();
       renderAllergyAlert(app.data.allergies);
       renderMedications(app.data.medications);
       renderCardContact();
@@ -1230,15 +1316,6 @@
       setStatus("Caregiver mode is off.");
     });
 
-    // "Share with family instead": a 7-day link with the sections a family
-    // member or caregiver usually needs, including the emergency contact.
-    $("share-family").addEventListener("click", function () {
-      var keep = ["allergies", "medications", "conditions", "details"];
-      document.querySelectorAll('input[name="share"]').forEach(function (i) { i.checked = keep.indexOf(i.value) >= 0; });
-      $("share-expiry").value = "604800-family";
-      updatePassValid();
-      createHealthLink();
-    });
 
     // Runs one FHIR search, following up to MAX_PAGES pages, and returns
     // { ok, items }. A failed search returns ok: false so the page can say
@@ -1616,7 +1693,7 @@
       $("conditions-title").textContent = "Conditions as last recorded";
       $("medications-title").textContent = "Medications as last recorded";
       $("visit-title").textContent = "Last recorded visit";
-      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "caregiver-open", "caregiver-panel", "review-section"].forEach(function (id) { $(id).hidden = true; });
+      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "caregiver-open", "caregiver-panel", "review-section", "trusted-section"].forEach(function (id) { $(id).hidden = true; });
     }
 
     // Allergy banner: words and an icon-free text label, so meaning never depends on colour.
@@ -2669,36 +2746,12 @@
 
       try {
         status.textContent = "Preparing your summary…";
-        var built = buildSharedBundle(chosen);
-        var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
-        var keyBytes = crypto.getRandomValues(new Uint8Array(32));
-        var token = await new jose.CompactEncrypt(new TextEncoder().encode(built.json))
-          .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
-          .encrypt(keyBytes);
-
-        var exp = Math.floor(Date.now() / 1000) + parseInt($("share-expiry").value, 10);
-        app.shareForFamily = /-family$/.test($("share-expiry").value);
-        status.textContent = "Hosting the encrypted file…";
-        var created = await fetch(SHL_API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ exp: exp }) });
-        if (!created.ok) throw new Error("The demo sharing server could not create a link (" + created.status + "). Please try again later.");
-        var shl = await created.json();
-        var uploaded = await fetch(SHL_API + "/" + enc(shl.id) + "/file", {
-          method: "POST",
-          headers: { "content-type": "application/fhir+json", authorization: "Bearer " + shl.managementToken },
-          body: token
-        });
-        if (!uploaded.ok) throw new Error("The demo sharing server could not store your summary (" + uploaded.status + ").");
+        var seconds = parseInt($("share-expiry").value, 10);
+        var made = await publishSummary(chosen, seconds, "Health summary from " + APP_NAME, function (t) { status.textContent = t; });
 
         if (app.activeLink) revokeLink(app.activeLink, true);   // only one active QR at a time
-        app.activeLink = { id: shl.id, token: shl.managementToken, exp: exp };
-
-        // No passcode, as the Kill the Clipboard spec requires. The spec asks for the
-        // "U" (direct file) flag; this public demo server supports only the standard
-        // manifest flow, which the CMS reference scanner also reads.
-        var payload = { url: SHL_API + "/" + shl.id, key: base64url(keyBytes), exp: exp, label: "Health summary from " + APP_NAME };
-        var viewerLink = SHL_VIEWER + "shlink:/" + base64url(JSON.stringify(payload));
-
-        showShareResult(viewerLink, chosen, built.noteIncluded, exp);
+        app.activeLink = { id: made.id, token: made.token, exp: made.exp };
+        showShareResult(made.link, chosen, made.noteIncluded, made.exp);
         status.textContent = "Your QR code is ready.";
       } catch (error) {
         status.textContent = "";
@@ -2707,6 +2760,37 @@
         app.sharing = false;
         $("share-btn").removeAttribute("aria-busy");
       }
+    }
+
+    // Builds the bundle for the chosen sections, encrypts it, hosts it on the
+    // SMART Health Link server and returns { link, id, token, exp, noteIncluded }.
+    // Used by the check-in pass and by People I trust.
+    async function publishSummary(chosen, seconds, label, progress) {
+      var built = buildSharedBundle(chosen);
+      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+      var token = await new jose.CompactEncrypt(new TextEncoder().encode(built.json))
+        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
+        .encrypt(keyBytes);
+
+      var exp = Math.floor(Date.now() / 1000) + seconds;
+      if (progress) progress("Hosting the encrypted file…");
+      var created = await fetch(SHL_API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ exp: exp }) });
+      if (!created.ok) throw new Error("The demo sharing server could not create a link (" + created.status + "). Please try again later.");
+      var shl = await created.json();
+      var uploaded = await fetch(SHL_API + "/" + enc(shl.id) + "/file", {
+        method: "POST",
+        headers: { "content-type": "application/fhir+json", authorization: "Bearer " + shl.managementToken },
+        body: token
+      });
+      if (!uploaded.ok) throw new Error("The demo sharing server could not store your summary (" + uploaded.status + ").");
+
+      // No passcode, as the Kill the Clipboard spec requires. The spec asks for the
+      // "U" (direct file) flag; this public demo server supports only the standard
+      // manifest flow, which the CMS reference scanner also reads.
+      var payload = { url: SHL_API + "/" + shl.id, key: base64url(keyBytes), exp: exp, label: label.slice(0, 80) };
+      var viewerLink = SHL_VIEWER + "shlink:/" + base64url(JSON.stringify(payload));
+      return { link: viewerLink, id: shl.id, token: shl.managementToken, exp: exp, noteIncluded: built.noteIncluded };
     }
 
     var countdownTimer = null;
@@ -2720,10 +2804,9 @@
       var labels = chosen.filter(function (k) { return (k !== "intake" && k !== "details") || noteIncluded.indexOf(k) >= 0; }).map(function (k) { return SECTION_LABELS[k]; });
       var withReview = reviewHasContent() && (chosen.indexOf("medications") >= 0 || chosen.indexOf("allergies") >= 0);
       $("share-summary").textContent = "Sharing: " + labels.join(", ") + ". " + (withReview ? "Your review of medications and allergies is included. " : "") +
-        (app.shareForFamily ? "Send this link to a family member or caregiver you trust. It works for 7 days, and you can stop sharing at any time."
-                            : "Show this code at the front desk, or copy the link into the clinic's online check-in. Anyone who has the code or link can open it until it expires.") +
+        "Show this code at the front desk, or copy the link into the clinic's online check-in. Anyone who has the code or link can open it until it expires." +
         (app.caregiver ? " Shared by " + caregiverText() + " as caregiver." : "");
-      $("copy-btn").textContent = app.shareForFamily ? "Copy link to send" : "Copy link for online check-in";
+      $("copy-btn").textContent = "Copy link for online check-in";
       var holder = clear($("qr"));
       holder.hidden = false;
       new QRCode(holder, { text: link, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.L });
@@ -2797,6 +2880,146 @@
 
     $("share-btn").addEventListener("click", createHealthLink);
 
+    // ------------------------------------------------------------------
+    // People I trust: the patient gives a named person (substitute
+    // decision-maker, caregiver, or family member or friend) access to chosen
+    // sections for a limited time, with express consent, and can withdraw it.
+    // Each grant is its own SMART Health Link. Only names, roles, dates and the
+    // link's management token are kept (never the link or health data), in
+    // localStorage, so access can still be withdrawn after sign-out.
+    // ------------------------------------------------------------------
+    var ROLES = {
+      sdm:       { label: "Substitute decision-maker", sections: ["allergies", "medications", "conditions", "immunizations", "results", "details"] },
+      caregiver: { label: "Caregiver", sections: ["allergies", "medications", "conditions", "immunizations", "details"] },
+      family:    { label: "Family member or friend", sections: ["allergies", "medications", "conditions"] }
+    };
+    function trustedKey() { return "carrycare-trusted-" + app.client.patient.id; }
+    function loadTrusted() {
+      try {
+        var t = JSON.parse(localStorage.getItem(trustedKey()) || "null");
+        if (t && Array.isArray(t.people)) return { people: t.people.filter(function (p) { return p && ROLES[p.role]; }), log: Array.isArray(t.log) ? t.log : [] };
+      } catch (e) { /* ignore */ }
+      return { people: [], log: [] };
+    }
+    function saveTrusted() { try { localStorage.setItem(trustedKey(), JSON.stringify(app.trusted)); } catch (e) { /* storage blocked */ } }
+    function trustedLog(text) { app.trusted.log.unshift({ t: new Date().toISOString(), text: text }); app.trusted.log = app.trusted.log.slice(0, 50); }
+    function expDate(p) { return fmtDate(new Date(p.exp * 1000).toISOString()); }
+    function personStatus(p) {
+      if (p.withdrawnAt) return { text: "Withdrawn", cls: "badge-stopped", line: "Access withdrawn " + fmtDate(p.withdrawnAt), active: false };
+      if (p.exp * 1000 <= Date.now()) return { text: "Ended", cls: "badge-neutral", line: "Access ended " + expDate(p), active: false };
+      return { text: "Has access", cls: "badge-ok", line: "Until " + expDate(p), active: true };
+    }
+    function sectionNames(list) { return list.map(function (k) { return k === "details" ? "Personal details" : SECTION_LABELS[k]; }).join(", "); }
+
+    function renderTrusted() {
+      var ul = clear($("trusted-list"));
+      app.trusted.people.forEach(function (p) {
+        var st = personStatus(p);
+        var who = el("div", { className: "who" }, [
+          el("span", { className: "item-title", text: p.name + (p.relationship ? " (" + p.relationship + ")" : "") }),
+          el("span", { className: "sub", text: ROLES[p.role].label + " · Can see: " + sectionNames(p.sections) }),
+          el("span", { className: "sub", text: "Consent given " + fmtDate(p.grantedAt) + " · " + st.line })
+        ]);
+        var right = el("div", { className: "med-badges" }, [el("span", { className: "badge " + st.cls, text: st.text })]);
+        if (st.active) {
+          var btn = el("button", { className: "btn btn-small", text: "Withdraw access", attrs: { type: "button", "aria-label": "Withdraw access for " + p.name } });
+          btn.addEventListener("click", function () { withdrawTrusted(p, btn); });
+          right.appendChild(btn);
+        }
+        ul.appendChild(el("li", { className: "trusted-person" }, [who, right]));
+      });
+      $("trusted-list").hidden = !app.trusted.people.length;
+      $("trusted-empty").hidden = app.trusted.people.length > 0;
+      var log = clear($("trusted-log"));
+      if (!app.trusted.log.length) log.appendChild(el("li", { className: "muted", text: "Nothing yet." }));
+      app.trusted.log.forEach(function (e) {
+        var d = new Date(e.t);
+        log.appendChild(el("li", {}, [el("span", { text: e.text }), el("span", { className: "sub", text: fmtDate(e.t) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) })]));
+      });
+    }
+
+    function withdrawTrusted(p, btn) {
+      if (!confirm("Withdraw " + p.name + "'s access? Their link will stop working straight away.")) return;
+      btn.disabled = true;
+      $("trusted-error").textContent = "";
+      revokeLink({ id: p.linkId, token: p.token }, false).then(function () {
+        p.withdrawnAt = new Date().toISOString();
+        delete p.token;
+        trustedLog("Withdrew access for " + p.name + " (" + ROLES[p.role].label + ")");
+        saveTrusted(); renderTrusted();
+        setStatus("Access withdrawn for " + p.name + ".");
+      }, function () {
+        btn.disabled = false;
+        $("trusted-error").textContent = "Couldn't reach the sharing server to withdraw " + p.name + "'s access. Try again. Otherwise the link stops working when access ends.";
+      });
+    }
+
+    function setRoleDefaults() {
+      var role = (document.querySelector('input[name="tp-role"]:checked') || {}).value || "caregiver";
+      document.querySelectorAll('input[name="tp-share"]').forEach(function (i) { i.checked = ROLES[role].sections.indexOf(i.value) >= 0; });
+    }
+    function openTrustedForm(open) {
+      $("trusted-form").hidden = !open;
+      $("trusted-open").hidden = open;
+      $("trusted-open").setAttribute("aria-expanded", String(open));
+      $("tp-error").textContent = ""; $("tp-status").textContent = "";
+      if (open) {
+        $("tp-name").value = ""; $("tp-relationship").value = ""; $("tp-consent").checked = false;
+        document.querySelector('input[name="tp-role"][value="caregiver"]').checked = true;
+        setRoleDefaults();
+        $("tp-name").focus();
+      }
+    }
+    $("trusted-open").addEventListener("click", function () { $("trusted-new").hidden = true; openTrustedForm(true); });
+    $("tp-cancel").addEventListener("click", function () { openTrustedForm(false); $("trusted-open").focus(); });
+    document.querySelectorAll('input[name="tp-role"]').forEach(function (r) { r.addEventListener("change", setRoleDefaults); });
+
+    $("tp-grant").addEventListener("click", async function () {
+      var err = $("tp-error"), btn = this;
+      err.textContent = "";
+      var name = $("tp-name").value.trim(), rel = $("tp-relationship").value.trim();
+      var role = document.querySelector('input[name="tp-role"]:checked').value;
+      var sections = Array.prototype.slice.call(document.querySelectorAll('input[name="tp-share"]:checked')).map(function (i) { return i.value; });
+      if (!name) { err.textContent = "Enter their name."; $("tp-name").focus(); return; }
+      if (!sections.length) { err.textContent = "Choose at least one thing they can see."; return; }
+      if (sections.length === 1 && sections[0] === "details" && !formHasContent("details", readForm("details"))) {
+        err.textContent = "Your personal details are empty. Fill them in above, or choose part of your record."; return;
+      }
+      if (!$("tp-consent").checked) { err.textContent = "Tick the box to confirm you agree to share this information."; $("tp-consent").focus(); return; }
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        var seconds = parseInt($("tp-duration").value, 10);
+        var made = await publishSummary(sections, seconds, "Health summary from " + APP_NAME + " for " + name,
+          function (t) { $("tp-status").textContent = t; });
+        var person = { name: name.slice(0, 80), relationship: rel.slice(0, 60), role: role, sections: sections,
+                       grantedAt: new Date().toISOString(), exp: made.exp, linkId: made.id, token: made.token };
+        app.trusted.people.unshift(person);
+        trustedLog("Gave " + person.name + " (" + ROLES[role].label + ") access to " + sectionNames(sections) + " until " + expDate(person));
+        saveTrusted(); renderTrusted();
+        openTrustedForm(false);
+        $("trusted-new-title").textContent = "Access link for " + person.name;
+        $("trusted-new-link").value = made.link;
+        $("trusted-new").hidden = false;
+        $("trusted-copy").focus();
+        setStatus(person.name + " now has access.");
+      } catch (error) {
+        err.textContent = plainError(error);
+      } finally {
+        btn.disabled = false;
+        $("tp-status").textContent = "";
+      }
+    });
+    $("trusted-copy").addEventListener("click", function () {
+      var input = $("trusted-new-link"), btn = this;
+      var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy link"; }, 2000); };
+      (navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.reject()).then(done, function () { input.select(); document.execCommand("copy"); done(); });
+    });
+    $("trusted-done").addEventListener("click", function () { $("trusted-new").hidden = true; $("trusted-new-link").value = ""; $("trusted-open").focus(); });
+
+    function setupTrusted() { app.trusted = loadTrusted(); renderTrusted(); }
+
+
     // "Change what's shared": shows the options again under an active QR code.
     $("share-edit").addEventListener("click", function () {
       var open = $("share-controls").hidden;
@@ -2830,7 +3053,6 @@
     $("checkin-btn").addEventListener("click", function () {
       document.querySelectorAll('input[name="share"]').forEach(function (i) { i.checked = true; });
       $("share-expiry").value = "900";
-      app.shareForFamily = false;
       updatePassValid();
       $("share-section").scrollIntoView({ behavior: "smooth", block: "start" });
       createHealthLink();
