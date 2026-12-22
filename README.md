@@ -61,7 +61,7 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
 
 | Resource | Requests (all GET) | Used for |
 | --- | --- | --- |
-| Patient | `Patient/{id}` (via `client.patient.read()`) | Name, gender, MRN (the `identifier` whose type is `MR`; other identifiers such as SSN are never shown), birth date, age, deceased date; prefills phone, email, address, emergency contact (`contact`) and provider (`generalPractitioner`) |
+| Patient | `Patient/{id}` (via `client.patient.read()`) | Name, gender, MRN (the `identifier` whose type is `MR`, masked to its last 4 characters with a **Show** button; other identifiers such as SSN are never shown), birth date, age, deceased date; prefills phone, email, address, emergency contact (`contact`) and provider (`generalPractitioner`) |
 | Condition | `Condition?patient={id}&_count=100` | Active conditions; resolved ones in a collapsible history |
 | AllergyIntolerance | `AllergyIntolerance?patient={id}&_count=100` | Allergy alert, with reaction and high-risk criticality |
 | MedicationRequest | `MedicationRequest?patient={id}&_count=100` | Current medications and dosage; stopped ones in history |
@@ -106,6 +106,7 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 - **What's new:** the sandbox's records end around 2020, so "the last 12 months" of the calendar would be empty. CarryCare instead offers "since I last opened CarryCare" (stored per patient in this browser) or the latest 3 or 12 months **of the record**, and the note under the menu states the exact date range shown.
 - **Allergies:** a successful search with no allergies says "No known allergies recorded. This doesn't mean you have none, so check with your clinic."; a failed one says "Allergies couldn't be loaded."
 - **Last visit:** a failed Encounter search says "We couldn't load your visits right now"; no visits says "No visits recorded"; a visit with nothing linked says so rather than implying nothing happened.
+- **Jump links:** a row of links under the allergy alert goes straight to each section (Allergies, Last visit, Results, Review my list, Check-in pass and so on) and moves keyboard focus there; links to sections that are hidden, for example for a deceased patient, are hidden too.
 - **Accessibility:** the typeface is Atkinson Hyperlegible (designed for low-vision readers). Text size (100–150%), high contrast and read-aloud are in **More** and remembered on the device; they hold no health data. Semantic headings, a skip link, table captions with row and column headers, live regions for loading and errors, visible focus, 44 px touch targets, dark mode, reduced motion and a stacked phone layout.
 
 ## Requirement 5: Responsible development
@@ -115,6 +116,7 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 - **Recording:** the demo video uses synthetic sandbox patients only and does not show access tokens, the `code` in the sign-in redirect URL, or the full SMART Health Link (which contains its decryption key).
 - **Caregivers:** caregiver mode only labels what is shared; it does not prove the person is an authorised representative. A real app would verify proxy access through the patient portal. The caregiver's name is stored in this browser and removed on **Sign out**.
 - **Patient-entered data:** personal and check-in details and the Review my list answers are saved only in the browser's `localStorage`, sent only when the patient includes them in a QR code, and deleted on **Sign out**. The only thing kept after sign-out is the date CarryCare was last opened for each patient (no health data), so What's new can compare on the next visit.
+- **MRN masking:** the MRN shows only its last 4 characters (`••••6e3c`) until the patient selects **Show**, so it isn't exposed on a shared screen or in a recording; it is never read aloud.
 - **Safe rendering:** every value from the FHIR server is added to the page with `textContent`, never `innerHTML`. No health data goes in URLs or the browser console.
 - **Limitations:** read-only (no create, update or delete), so personal-detail updates and Review my list answers don't change the official record (they travel with the shared summary instead); the review covers medications and allergies, not conditions; sandbox and synthetic data only; no identity verification (a real Kill the Clipboard app verifies identity at IAL2/AAL2); the SMART Health Link uses the public demonstration server `api.vaxx.link`, which supports the manifest flow but not the `U` flag.
 - **AI assistance:** parts of this app and README were written with an AI assistant (Claude) and reviewed by the author. `prompts/` holds the prompt used for an earlier version.
