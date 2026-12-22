@@ -240,6 +240,7 @@
     .badge-ok { color: var(--ok); background: var(--ok-soft); border-color: var(--ok); }
     .badge-you { color: var(--ink); background: var(--paper-2); border-color: var(--line-strong); font-weight: 700; }
     .badge-stopped { color: var(--warn); background: var(--warn-soft); border-color: var(--warn); }
+    .review-h { scroll-margin-top: 6rem; }
     .review-h { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
     .review-item { border-top: 1px solid var(--line); padding: .8rem 0 .6rem; margin: 0; }
     .review-item legend { float: left; width: 100%; margin-bottom: .45rem; font-weight: 400; }
@@ -279,6 +280,8 @@
     .trusted-new p { margin: 0; }
     .trusted-log-wrap { margin-top: 1rem; }
     .added-note { flex-basis: 100%; margin-top: -.35rem; }
+    .edit-prompt { margin: .75rem 0 0; }
+    #allergy-alert + .edit-prompt { margin: 0 0 1rem; }
     .btn-small { min-height: 38px; padding: .25rem .8rem; font-size: .92rem; }
     .allergy-you { font-weight: 400; }
     .caregiver-line { margin: .5rem 0 0; }
@@ -545,6 +548,7 @@
         </section>
 
         <div id="allergy-alert" class="alert alert-neutral" role="note"></div>
+        <p class="edit-prompt no-print" data-review-prompt><button class="btn btn-small" type="button" data-open-review="review-allergies">Something not right? Update my allergies</button></p>
 
         <!-- Jump links: one per section of the page -->
         <nav class="jump no-print" id="jump-links" aria-label="Jump to a section">
@@ -596,6 +600,7 @@
               <h2 id="medications-title">Medications</h2>
               <p class="hint med-intro">Prescriptions from your record, and any medicines you add in Review my list.</p>
               <div id="medications-body"></div>
+              <p class="edit-prompt no-print" data-review-prompt><button class="btn btn-small" type="button" data-open-review="review-meds">Something not right? Update my medications</button></p>
             </section>
 
             <section class="section not-card" id="immunizations-section" aria-labelledby="immunizations-title">
@@ -611,7 +616,10 @@
             <!-- Review my list: the patient confirms or corrects medications and allergies -->
             <section class="section not-card no-print" id="review-section" aria-labelledby="review-title">
               <div class="section-head"><h2 id="review-title">Review my list</h2><span class="badge badge-neutral" id="review-progress" hidden></span></div>
-              <p class="hint">Check your medications and allergies against what is true for you today, and add anything missing. Your answers travel with what you share, labelled as reported by you, so the clinic sees an up-to-date list. CarryCare can't change your official record. Answers are saved in this browser and removed when you sign out.</p>
+              <p class="hint">Use this only if something in your medications or allergies is wrong, out of date or missing. If your list looks right, you can skip it.</p>
+              <button class="btn" type="button" id="review-open" aria-expanded="false" aria-controls="review-panel">Make a change</button>
+              <div id="review-panel" hidden>
+              <p class="hint">Answer only for the items you want to change or confirm. Your answers travel with what you share, labelled as reported by you. CarryCare can't change your official record. Answers are saved in this browser and removed when you sign out.</p>
               <h3 class="review-h">Medications</h3>
               <div id="review-meds"></div>
               <ul class="list added-list" id="review-meds-added" hidden></ul>
@@ -628,7 +636,9 @@
               </div>
               <div class="intake-actions">
                 <button class="btn btn-primary" type="button" id="review-save">Save my review</button>
+                <button class="btn" type="button" id="review-close">Close</button>
                 <p class="hint save-note" id="review-saved" role="status"></p>
+              </div>
               </div>
             </section>
 
@@ -1679,6 +1689,7 @@
       $("medications-title").textContent = "Medications as last recorded";
       $("visit-title").textContent = "Last recorded visit";
       ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "caregiver-open", "caregiver-panel", "review-section", "trusted-section"].forEach(function (id) { $(id).hidden = true; });
+      document.querySelectorAll("[data-review-prompt]").forEach(function (n) { n.hidden = true; });
     }
 
     // Allergy banner: words and an icon-free text label, so meaning never depends on colour.
@@ -2169,7 +2180,7 @@
       if (!total) { badge.textContent = ""; badge.hidden = true; return; }
       badge.hidden = false;
       badge.className = "badge " + (done === total ? "badge-ok" : "badge-neutral");
-      badge.textContent = done === total ? "✓ All " + total + " reviewed" : done ? done + " of " + total + " reviewed" : "Not reviewed yet";
+      badge.textContent = done === total ? "✓ All " + total + " reviewed" : done ? done + " answered" : "Optional";
     }
 
     // One row per record item: its name, then a choice of answers.
@@ -2250,6 +2261,29 @@
       var note = $("review-saved");
       note.className = "hint save-note"; note.textContent = "";
     }
+
+    // Review my list is optional: it stays closed until the patient chooses to
+    // make a change, here, from the Medications or allergy buttons, or a link.
+    function openReview(open, focusId) {
+      if ($("review-section").hidden) return;
+      $("review-panel").hidden = !open;
+      $("review-open").hidden = open;
+      $("review-open").setAttribute("aria-expanded", String(open));
+      if (!open) { $("review-open").focus(); return; }
+      if (!focusId) return;
+      var heading = $(focusId).previousElementSibling;
+      heading.setAttribute("tabindex", "-1");
+      heading.scrollIntoView({ block: "start" });
+      heading.focus({ preventScroll: true });
+    }
+    $("review-open").addEventListener("click", function () { openReview(true, "review-meds"); });
+    $("review-close").addEventListener("click", function () { openReview(false); });
+    document.querySelectorAll("[data-open-review]").forEach(function (b) {
+      b.addEventListener("click", function () { openReview(true, b.getAttribute("data-open-review")); });
+    });
+    document.querySelectorAll('a[href="#review-section"]').forEach(function (a) {
+      a.addEventListener("click", function () { openReview(true); });
+    });
 
     function setupReview() {
       app.review = loadReview();
