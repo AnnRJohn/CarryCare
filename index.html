@@ -178,6 +178,25 @@
     details summary { cursor: pointer; color: var(--lagoon); padding: .3rem 0; }
     .error-text { color: var(--danger); font-weight: 700; }
 
+    /* Connected sources */
+    .source-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+    .source-row { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--r-control); padding: .65rem .8rem; }
+    .source-mark { width: 2.4rem; height: 2.4rem; border-radius: 9px; background: var(--lagoon-soft); color: var(--lagoon); display: grid; place-items: center; font-weight: 700; flex: none; }
+    .source-info { flex: 1 1 14rem; min-width: 0; }
+    .source-note { color: var(--warn); }
+    .source-status { font-size: .85rem; font-weight: 700; padding: .1rem .6rem; border-radius: 999px; border: 1.5px solid; white-space: nowrap; }
+    .source-status.ok { color: var(--ok); background: var(--ok-soft); border-color: var(--ok); }
+    .source-status.neutral { color: var(--muted); border-color: var(--line-strong); }
+    .source-status.warn { color: var(--warn); background: var(--warn-soft); border-color: var(--warn); }
+    .connect-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .connect-option { border: 1px dashed var(--line-strong); border-radius: var(--r-control); padding: .9rem 1rem; }
+    .connect-option h3 { font-size: 1.05rem; margin-bottom: .3rem; }
+    .connect-option input { width: 100%; }
+    .src-chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
+    .src-chip { font-size: .8rem; border: 1px solid var(--line-strong); border-radius: 999px; padding: .02rem .55rem; color: var(--muted); }
+    .conflict-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; margin-top: .45rem; }
+    .conflict-grid > div { border: 1px solid var(--line); border-radius: var(--r-control); padding: .45rem .6rem; font-size: .92rem; }
+
     /* Forms */
     label { font-weight: 700; }
     textarea, input, select { font: inherit; color: var(--ink); background: var(--paper); border: 1.5px solid var(--line-strong); border-radius: var(--r-control); padding: .55rem .7rem; min-height: 46px; }
@@ -291,6 +310,7 @@
       <div class="appbar-actions" id="signed-in-actions" hidden>
         <nav class="appnav" aria-label="Sections">
           <a href="#summary">Summary</a>
+          <a href="#sources-section">Sources</a>
           <a href="#details-section">My details</a>
           <a href="#intake-section">Check-in form</a>
           <a href="#share-section">Check-in pass</a>
@@ -398,9 +418,39 @@
         <div id="deceased-notice" class="alert alert-neutral deceased-notice" role="note" hidden></div>
         <!-- Allergies are the most safety-critical item, so they sit above everything else -->
         <div id="allergy-alert" class="alert alert-neutral" role="note"></div>
+        <!-- Shown only when connected sources disagree about an item -->
+        <div id="conflict-banner" class="alert alert-warn" role="note" hidden></div>
 
         <div class="dash">
           <div class="dash-main">
+            <!-- Connected sources (prototype): merge records from more than one health system -->
+            <section class="section not-card no-print" id="sources-section" aria-labelledby="sources-title">
+              <div class="section-head">
+                <h2 id="sources-title">Connected sources</h2>
+                <button class="btn" type="button" id="connect-btn" aria-expanded="false" aria-controls="connect-panel">Connect another health system</button>
+              </div>
+              <ul class="source-list" id="source-list"></ul>
+              <div class="connect-panel" id="connect-panel" hidden>
+                <div class="connect-option">
+                  <h3>Riverside Hospital (simulated)</h3>
+                  <p class="hint">Made-up demo data based on this record: one medication recorded as stopped, one duplicate medication, one extra medication and one duplicate condition. Use it to see how CarryCare merges sources.</p>
+                  <button class="btn" type="button" id="add-simulated">Add simulated source</button>
+                  <p class="hint" id="simulated-added" hidden>The simulated source is already added.</p>
+                </div>
+                <div class="connect-option">
+                  <h3>A SMART on FHIR health system</h3>
+                  <p class="hint">Sign in to another FHIR server as the same patient. CarryCare checks the name and birth date, and won't merge a different person's record.</p>
+                  <div class="field-row">
+                    <div class="field"><label for="connect-name">Name to show</label><input id="connect-name" type="text" autocomplete="off" placeholder="For example: Lakeview Family Clinic"></div>
+                    <div class="field"><label for="connect-client">Client ID</label><input id="connect-client" type="text" autocomplete="off" spellcheck="false" value="my_web_app"></div>
+                  </div>
+                  <div class="field" style="margin-top:.75rem;"><label for="connect-url">FHIR server address</label><input id="connect-url" type="url" autocomplete="off" spellcheck="false" value="https://launch.smarthealthit.org/v/r4/fhir"></div>
+                  <p style="margin:.9rem 0 0;"><button class="btn btn-primary" type="button" id="connect-smart">Sign in to this health system</button></p>
+                  <p id="connect-error" class="error-text" role="alert"></p>
+                </div>
+              </div>
+            </section>
+
             <section class="section not-card" id="results-section" aria-labelledby="results-title">
               <div class="section-head"><h2 id="results-title">Recent results</h2></div>
               <div id="results-body"></div>
@@ -814,6 +864,15 @@
     // Start-up: finish the SMART sign-in, then load the record.
     // ------------------------------------------------------------------
     FHIR.oauth2.ready().then(start, function (error) {
+      var saved = loadStore();
+      if (saved.primary) {
+        var pending = saved.pending;
+        saved.pending = null; saveStore(saved);
+        start(null).then(function () {
+          if (pending) setStatus("Couldn't connect " + pending.name + ". " + plainError(error) + " Your summary still shows your other sources.");
+        });
+        return;
+      }
       initChooser();
       if (cameBackFromAuth) {
         $("signed-out").hidden = false;
@@ -825,7 +884,23 @@
     // Requests: Patient (read), then Condition, AllergyIntolerance, MedicationRequest,
     // Immunization and Observation searches for the signed-in patient only.
     // The student should see the identity card first, then every section fill in.
-    async function start(client) {
+    async function start(readyClient) {
+      // Work out the primary sign-in. After "Connect another health system",
+      // the SMART library returns the new source's session, so the primary
+      // session is restored from the saved store.
+      var store = loadStore(), justConnected = null;
+      var client = readyClient;
+      if (store.primary) {
+        try { client = FHIR.client(store.primary); } catch (e) { client = readyClient; }
+        if (store.pending && readyClient) {
+          justConnected = Object.assign({}, store.pending, { state: readyClient.state });
+          store.extra = store.extra.filter(function (x) { return x.id !== justConnected.id; }).concat([justConnected]);
+        }
+      } else if (readyClient) {
+        store.primary = readyClient.state;
+      }
+      store.pending = null;
+      saveStore(store);
       app.client = client;
       $("signed-out").hidden = true;
       setStatus("Loading your health record…");
@@ -847,49 +922,327 @@
       $("record").hidden = false;
       $("signed-in-actions").hidden = false;
 
-      var found = await Promise.all([
-        searchAll("Condition", "Condition?patient=" + enc(pid) + "&_count=100"),
-        searchAll("AllergyIntolerance", "AllergyIntolerance?patient=" + enc(pid) + "&_count=100"),
-        searchAll("MedicationRequest", "MedicationRequest?patient=" + enc(pid) + "&_count=100", { resolveReferences: ["medicationReference"] }),
-        searchAll("Immunization", "Immunization?patient=" + enc(pid) + "&_count=100"),
-        searchAll("Observation", "Observation?patient=" + enc(pid) + "&category=laboratory,vital-signs&_sort=-date&_count=100")
-      ]);
+      // The primary source, then any connected sources.
+      var primaryData = await loadRecord(client, pid);
+      var serverName = /smarthealthit\.org/.test(String(client.state && client.state.serverUrl)) ? "SMART Health IT sandbox" : "Your health system";
+      app.sources = [{ id: "primary", name: serverName, kind: "primary", uri: client.state && client.state.serverUrl, updated: new Date().toISOString(), status: "primary", data: primaryData }];
+      if (store.extra.length) {
+        setStatus("Loading your connected sources…");
+        var extras = await Promise.all(store.extra.map(loadSmartSource));
+        extras.forEach(function (src, i) { src.clientId = store.extra[i].clientId; });
+        app.sources = app.sources.concat(extras);
+      }
+      if (store.simulated) app.sources.push(simulatedSource(primaryData, pid));
+      applySources();
+      if (justConnected) {
+        var added = app.sources.filter(function (s) { return s.id === justConnected.id; })[0];
+        if (added) setStatus(added.status === "connected" ? added.name + " connected and merged into your summary." : added.name + ": " + (SOURCE_STATUS[added.status] || {}).note);
+        $("sources-section").scrollIntoView({ block: "start" });
+      }
+      setupForm("details", pid, recordDetails(app.patient));
+      setupForm("intake", pid);
+      renderCardContact();
 
-      app.data = {
+      if (!justConnected) setStatus("Your health summary is ready.");
+      $("status").classList.add("done");
+      if (app.sessionExpired) showSessionEnded();
+    }
+
+    // ------------------------------------------------------------------
+    // Connected sources (prototype). The patient can add more health systems.
+    // Each source is read with its own SMART session, checked to be the same
+    // person, then merged: duplicates are grouped, disagreements are shown
+    // side by side, and every item keeps the name of the source it came from.
+    // ------------------------------------------------------------------
+    var SOURCE_STORE = "carrycare-sources";
+    var SIMULATED_URI = "urn:carrycare:simulated:riverside-hospital";
+    var SAFE_FHIR_URL = /^https:\/\/[A-Za-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._~%!$&'()*+,;=:@\/-]*)?$/;
+
+    // The store keeps the primary sign-in, any extra SMART sources and whether
+    // the simulated source is on. It lives in sessionStorage, like the SMART
+    // session itself, and is cleared on sign-out.
+    function loadStore() {
+      try { var s = JSON.parse(sessionStorage.getItem(SOURCE_STORE) || "null"); if (s && Array.isArray(s.extra)) return s; } catch (e) { /* ignore */ }
+      return { primary: null, extra: [], simulated: false, pending: null };
+    }
+    function saveStore(store) { try { sessionStorage.setItem(SOURCE_STORE, JSON.stringify(store)); } catch (e) { /* storage blocked */ } }
+
+    function sourceInitials(name) { return String(name || "?").split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w[0] || ""); }).map(function (w) { return w[0]; }).slice(0, 2).join("").toUpperCase(); }
+
+    // Reads the five record types for one patient from one FHIR server.
+    async function loadRecord(client, pid, onAuthFail) {
+      var found = await Promise.all([
+        searchAll("Condition", "Condition?patient=" + enc(pid) + "&_count=100", null, client, onAuthFail),
+        searchAll("AllergyIntolerance", "AllergyIntolerance?patient=" + enc(pid) + "&_count=100", null, client, onAuthFail),
+        searchAll("MedicationRequest", "MedicationRequest?patient=" + enc(pid) + "&_count=100", { resolveReferences: ["medicationReference"] }, client, onAuthFail),
+        searchAll("Immunization", "Immunization?patient=" + enc(pid) + "&_count=100", null, client, onAuthFail),
+        searchAll("Observation", "Observation?patient=" + enc(pid) + "&category=laboratory,vital-signs&_sort=-date&_count=100", null, client, onAuthFail)
+      ]);
+      return {
         conditions: prepareConditions(found[0]),
         allergies: prepareAllergies(found[1]),
         medications: prepareMedications(found[2]),
         immunizations: prepareImmunizations(found[3]),
         results: prepareResults(found[4])
       };
+    }
 
+    // Identity check: a source is merged only when its Patient has the same
+    // family name and birth date as the primary sign-in.
+    function familyName(p) {
+      var names = Array.isArray(p && p.name) ? p.name : [];
+      var n = names.filter(function (x) { return x && x.use === "official"; })[0] || names[0];
+      return n && n.family ? String(n.family).trim().toLowerCase() : "";
+    }
+    function samePerson(a, b) {
+      return !!(familyName(a) && a.birthDate && familyName(a) === familyName(b) && a.birthDate === b.birthDate);
+    }
+
+    // Loads one extra SMART source from its saved session.
+    async function loadSmartSource(saved) {
+      var src = { id: saved.id, name: saved.name, kind: "smart", uri: saved.url, updated: new Date().toISOString(), status: "connected" };
+      try {
+        var client = FHIR.client(saved.state);
+        var pid = client.patient.id;
+        if (!pid) throw new Error("no patient");
+        var expired = false;
+        var patient = await client.patient.read();
+        if (!samePerson(app.patient, patient)) { src.status = "different"; return src; }
+        src.data = await loadRecord(client, pid, function () { expired = true; });
+        if (expired) { src.status = "expired"; delete src.data; }
+      } catch (error) {
+        src.status = isAuthError(error) ? "expired" : "error";
+      }
+      return src;
+    }
+
+    // Builds the clearly labelled simulated source from the primary record:
+    // the first current medication recorded as stopped (a disagreement), the
+    // second as a duplicate, one extra medication and one duplicate condition.
+    function simulatedSource(primary, pid) {
+      var src = { id: "simulated", name: "Riverside Hospital (simulated)", kind: "simulated", uri: SIMULATED_URI, updated: new Date().toISOString(), status: "simulated" };
+      var day = function (n) { return new Date(Date.now() - n * 864e5).toISOString().slice(0, 10); };
+      var clone = function (r) { return JSON.parse(JSON.stringify(r || {})); };
+      var tag = function (r) {
+        r.id = "sim-" + Math.random().toString(36).slice(2, 10);
+        r.meta = { source: SIMULATED_URI, tag: [{ system: "https://annrjohn.github.io/CarryCare/tags", code: "simulated", display: "Simulated demo data" }] };
+        return r;
+      };
+      var meds = primary.medications.current, current = [], past = [];
+      if (meds[0]) {
+        var stopped = tag(clone(meds[0].resource)); stopped.status = "stopped"; stopped.authoredOn = day(38);
+        past.push(Object.assign({}, meds[0], { status: "stopped", date: day(38), resource: stopped }));
+      }
+      if (meds[1]) current.push(Object.assign({}, meds[1], { resource: tag(clone(meds[1].resource)) }));
+      var atorva = tag({
+        resourceType: "MedicationRequest", status: "active", intent: "order", subject: { reference: "Patient/" + pid }, authoredOn: day(38),
+        medicationCodeableConcept: { coding: [{ system: "http://www.nlm.nih.gov/research/umls/rxnorm", code: "617312", display: "atorvastatin 20 MG Oral Tablet" }], text: "atorvastatin 20 MG Oral Tablet" },
+        dosageInstruction: [{ text: "Once a day" }]
+      });
+      current.push({ name: "atorvastatin 20 MG Oral Tablet", dose: "Once a day", status: "active", date: atorva.authoredOn, resource: atorva });
+      var conds = primary.conditions.current.slice(0, 1).map(function (c) { return Object.assign({}, c, { resource: tag(clone(c.resource)) }); });
+      src.data = {
+        conditions: { ok: true, current: conds, findings: [], past: [] },
+        allergies: { ok: true, current: [] },
+        medications: { ok: true, current: current, past: past },
+        immunizations: { ok: true, items: [] },
+        results: { ok: true, rows: [] }
+      };
+      return src;
+    }
+
+    // Grouping key: the first coded value (RxNorm, SNOMED, LOINC, CVX), or the name.
+    function keyOf(kind, item) {
+      var r = item.resource || {};
+      var cc = kind === "medications" ? (r.medicationCodeableConcept || (r.medicationReference && r.medicationReference.code))
+        : kind === "immunizations" ? r.vaccineCode : r.code;
+      var c = cc && Array.isArray(cc.coding) ? cc.coding.filter(function (x) { return x && x.code; })[0] : null;
+      return c ? (c.system || "") + "|" + c.code : "text|" + String(item.name || "").toLowerCase();
+    }
+    function unique(list) { return list.filter(function (x, i) { return list.indexOf(x) === i; }); }
+
+    // Merges tagged items ({ item, source, current }) into one entry per key.
+    // An entry is a disagreement when some sources say current and others don't.
+    function mergeItems(kind, tagged, extraKey) {
+      var map = {}, order = [];
+      tagged.forEach(function (t) {
+        var k = keyOf(kind, t.item) + (extraKey ? "|" + extraKey(t.item) : "");
+        if (!map[k]) { map[k] = []; order.push(k); }
+        map[k].push(t);
+      });
+      return order.map(function (k) {
+        var group = map[k], cur = group.filter(function (g) { return g.current; });
+        var lead = cur[0] || group[0];
+        var item = Object.assign({}, lead.item);
+        item.sources = unique(group.map(function (g) { return g.source.name; }));
+        item.isCurrent = cur.length > 0;
+        var disagree = cur.length > 0 && cur.length < group.length;
+        item.conflict = disagree ? group.map(function (g) { return { source: g.source.name, current: g.current, status: g.item.status, date: g.item.date, abatement: g.item.abatement }; }) : null;
+        // Share one copy, or every version when sources disagree.
+        item.share = (disagree ? group : [lead]).map(function (g) { return { resource: g.item.resource, uri: g.source.uri }; });
+        return item;
+      });
+    }
+
+    function mergeSources(sources) {
+      var tag = function (pick, current) {
+        var out = [];
+        sources.forEach(function (s) { (pick(s.data) || []).forEach(function (item) { out.push({ item: item, source: s, current: current }); }); });
+        return out;
+      };
+      var ok = function (k) { return sources[0].data[k].ok; };
+      var meds = mergeItems("medications", tag(function (d) { return d.medications.current; }, true).concat(tag(function (d) { return d.medications.past; }, false)));
+      var conds = mergeItems("conditions", tag(function (d) { return d.conditions.current; }, true).concat(tag(function (d) { return d.conditions.past; }, false)));
+      var rows = mergeItems("results", tag(function (d) { return d.results.rows; }, true));
+      rows.forEach(function (r) { r.share = r.share.slice(0, 1); });
+      return {
+        conditions: { ok: ok("conditions"), current: conds.filter(function (c) { return c.isCurrent; }), past: conds.filter(function (c) { return !c.isCurrent; }),
+                      findings: mergeItems("conditions", tag(function (d) { return d.conditions.findings; }, true)) },
+        allergies: { ok: ok("allergies"), current: mergeItems("allergies", tag(function (d) { return d.allergies.current; }, true)) },
+        medications: { ok: ok("medications"), current: meds.filter(function (m) { return m.isCurrent; }), past: meds.filter(function (m) { return !m.isCurrent; }) },
+        immunizations: { ok: ok("immunizations"), items: mergeItems("immunizations", tag(function (d) { return d.immunizations.items; }, true), function (i) { return String(i.date || "").slice(0, 10); })
+                          .sort(byNewest(function (i) { return i.date; })) },
+        results: { ok: ok("results"), rows: rows }
+      };
+    }
+
+    // Rebuilds the merged record from every usable source and redraws the page.
+    function applySources() {
+      var usable = app.sources.filter(function (s) { return s.data; });
+      app.multi = usable.length > 1;
+      app.data = app.multi ? mergeSources(usable) : usable[0].data;
+      renderSources();
+      renderConflictBanner();
       renderAllergyAlert(app.data.allergies);
       renderTiles(app.data);
       renderResults(app.data.results);
       renderConditions(app.data.conditions);
       renderMedications(app.data.medications);
       renderImmunizations(app.data.immunizations);
-      setupForm("details", pid, recordDetails(app.patient));
-      setupForm("intake", pid);
-      renderCardContact();
-
-      setStatus("Your health summary is ready.");
-      $("status").classList.add("done");
-      if (app.sessionExpired) showSessionEnded();
     }
+
+    function conflictCount() {
+      if (!app.multi) return 0;
+      return app.data.medications.current.concat(app.data.conditions.current).filter(function (i) { return i.conflict; }).length;
+    }
+
+    function renderConflictBanner() {
+      var n = conflictCount(), box = $("conflict-banner");
+      box.hidden = !n;
+      if (!n) return;
+      clear(box);
+      box.appendChild(el("strong", { text: "Your sources disagree about " + n + " item" + (n === 1 ? "" : "s") + ". " }));
+      box.appendChild(document.createTextNode("CarryCare shows both versions and doesn't choose. Ask your doctor which is right."));
+    }
+
+    var SOURCE_STATUS = {
+      primary:   { label: "Signed in", cls: "ok" },
+      connected: { label: "Connected", cls: "ok" },
+      simulated: { label: "Simulated", cls: "neutral" },
+      different: { label: "Not merged", cls: "warn", note: "This looks like a different person (name and birth date don't match), so it wasn't merged." },
+      expired:   { label: "Sign-in expired", cls: "warn", note: "Reconnect to load this source again." },
+      error:     { label: "Couldn't load", cls: "warn", note: "This source couldn't be read right now." }
+    };
+
+    function countsText(d) {
+      if (!d) return "";
+      var n = function (count, word) { return count + " " + word + (count === 1 ? "" : "s"); };
+      return [n(d.conditions.current.length, "condition"), n(d.medications.current.length, "medication"), n(d.results.rows.length, "result")].join(", ");
+    }
+
+    // Draws the Connected sources list with status, update time and actions.
+    function renderSources() {
+      var ul = clear($("source-list"));
+      app.sources.forEach(function (s) {
+        var st = SOURCE_STATUS[s.status] || SOURCE_STATUS.error;
+        var time = new Date(s.updated).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        var meta = [s.kind === "simulated" ? "Made-up demo data" : s.kind === "primary" ? "Your sign-in" : "Connected health system",
+                    "Updated " + time, countsText(s.data)].filter(Boolean).join(". ");
+        var info = el("div", { className: "source-info" }, [
+          el("span", { className: "item-title", text: s.name }),
+          el("span", { className: "sub", text: meta + "." })
+        ]);
+        if (st.note) info.appendChild(el("span", { className: "sub source-note", text: st.note }));
+        var li = el("li", { className: "source-row" }, [
+          el("span", { className: "source-mark", text: sourceInitials(s.name), attrs: { "aria-hidden": "true" } }),
+          info,
+          el("span", { className: "source-status " + st.cls, text: st.label })
+        ]);
+        if (s.status === "expired" && s.kind === "smart") {
+          var again = el("button", { className: "btn", text: "Reconnect", attrs: { type: "button" } });
+          again.addEventListener("click", function () { connectSmart(s.name, s.uri, s.clientId || "my_web_app", s.id); });
+          li.appendChild(again);
+        }
+        if (s.kind !== "primary") {
+          var remove = el("button", { className: "btn", text: "Remove", attrs: { type: "button", "aria-label": "Remove " + s.name } });
+          remove.addEventListener("click", function () { removeSource(s.id); });
+          li.appendChild(remove);
+        }
+        ul.appendChild(li);
+      });
+      $("add-simulated").hidden = app.sources.some(function (s) { return s.kind === "simulated"; });
+      $("simulated-added").hidden = !$("add-simulated").hidden;
+    }
+
+    function removeSource(id) {
+      var store = loadStore();
+      if (id === "simulated") store.simulated = false;
+      else store.extra = store.extra.filter(function (x) { return x.id !== id; });
+      saveStore(store);
+      app.sources = app.sources.filter(function (s) { return s.id !== id; });
+      applySources();
+      setStatus("Source removed. Your summary now shows " + app.sources.filter(function (s) { return s.data; }).length + " source" + (app.sources.length === 1 ? "" : "s") + ".");
+    }
+
+    // Starts a SMART sign-in to another FHIR server. The primary session is
+    // saved first so it can be restored when the browser comes back.
+    function connectSmart(name, url, clientId, reuseId) {
+      var store = loadStore();
+      store.primary = store.primary || app.client.state;
+      store.pending = { id: reuseId || "src-" + Date.now().toString(36), name: name, url: url, clientId: clientId };
+      saveStore(store);
+      FHIR.oauth2.authorize({ clientId: clientId, scope: PATIENT_SCOPE, redirectUri: "index.html", iss: url }).catch(function (error) {
+        var s = loadStore(); s.pending = null; saveStore(s);
+        $("connect-error").textContent = "Couldn't reach that FHIR server. Check the address and try again. (" + plainError(error) + ")";
+      });
+    }
+
+    var PATIENT_SCOPE = "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Medication.read patient/Immunization.read patient/Observation.read";
+
+    $("connect-btn").addEventListener("click", function () {
+      var panel = $("connect-panel"), open = panel.hidden;
+      panel.hidden = !open;
+      this.setAttribute("aria-expanded", String(open));
+    });
+    $("add-simulated").addEventListener("click", function () {
+      var store = loadStore(); store.simulated = true; saveStore(store);
+      app.sources = app.sources.filter(function (s) { return s.kind !== "simulated"; });
+      app.sources.push(simulatedSource(app.sources[0].data, app.client.patient.id));
+      applySources();
+      setStatus("Riverside Hospital (simulated) added. Your summary now combines " + app.sources.filter(function (s) { return s.data; }).length + " sources.");
+    });
+    $("connect-smart").addEventListener("click", function () {
+      var name = $("connect-name").value.trim(), url = $("connect-url").value.trim().replace(/\/+$/, ""), clientId = $("connect-client").value.trim();
+      var err = $("connect-error");
+      err.textContent = "";
+      if (!name) { err.textContent = "Enter a name for this health system."; $("connect-name").focus(); return; }
+      if (!SAFE_FHIR_URL.test(url) || url.length > 300) { err.textContent = "Enter the FHIR server address, starting with https://"; $("connect-url").focus(); return; }
+      if (!/^[A-Za-z0-9._:-]{1,128}$/.test(clientId)) { err.textContent = "Enter the client ID this health system gave your app."; $("connect-client").focus(); return; }
+      connectSmart(name, url, clientId);
+    });
 
     // Runs one FHIR search, following up to MAX_PAGES pages, and returns
     // { ok, items }. A failed search returns ok: false so the page can say
     // "couldn't load" instead of wrongly saying "none recorded".
-    function searchAll(type, url, extra) {
+    function searchAll(type, url, extra, client, onAuthFail) {
       var options = Object.assign({ pageLimit: MAX_PAGES, flat: true }, extra || {});
-      return app.client.request(url, options)
+      return (client || app.client).request(url, options)
         .then(function (items) {
           var list = (Array.isArray(items) ? items : []).filter(function (r) { return r && r.resourceType === type; });
           return { ok: true, items: list };
         })
         .catch(function (error) {
-          if (isAuthError(error)) app.sessionExpired = true;
+          if (isAuthError(error)) { if (onAuthFail) onAuthFail(); else app.sessionExpired = true; }
           console.warn(type + " search failed");   // no patient details in the console
           return { ok: false, items: [], error: error };
         });
@@ -1194,7 +1547,7 @@
       allergies.current.forEach(function (a, i) {
         if (i) box.appendChild(document.createTextNode(" · "));
         var detail = a.reaction ? " (" + a.reaction + ")" : "";
-        box.appendChild(el("span", { text: a.name + detail + (a.high ? " – high risk" : "") }));
+        box.appendChild(el("span", { text: a.name + detail + (a.high ? " – high risk" : "") + (app.multi && a.sources ? " (" + a.sources.join(", ") + ")" : "") }));
       });
     }
 
@@ -1250,7 +1603,7 @@
         if (r.previousDate) prevCell.appendChild(el("span", { className: "sub", text: fmtDate(r.previousDate) }));
 
         var row = el("tr", {}, [
-          el("th", { attrs: { scope: "row" } }, [r.name, r.officialName ? el("span", { className: "sub", text: r.officialName }) : null]),
+          el("th", { attrs: { scope: "row" } }, [r.name, r.officialName ? el("span", { className: "sub", text: r.officialName }) : null, sourceChips(r)]),
           resultCell,
           el("td", { text: r.range || "Not given", attrs: { "data-label": "Normal range" } }),
           dateCell,
@@ -1287,10 +1640,32 @@
       return details;
     }
 
+    // Source labels: "From X", then "Also in Y" for duplicates (shown only when
+    // more than one source is merged).
+    function sourceChips(item) {
+      if (!app.multi || !item.sources) return null;
+      return el("span", { className: "src-chips" }, item.sources.map(function (name, i) {
+        return el("span", { className: "src-chip", text: (i === 0 ? "From " : "Also in ") + name });
+      }));
+    }
+
+    // Side-by-side versions when sources disagree. CarryCare never picks one.
+    function conflictView(item, describeVersion) {
+      if (!item.conflict) return null;
+      var grid = el("div", { className: "conflict-grid" });
+      item.conflict.forEach(function (v) {
+        grid.appendChild(el("div", {}, [el("span", { className: "sub", text: v.source }), describeVersion(v)]));
+      });
+      return grid;
+    }
+    function disagreeBadge(item) { return item.conflict ? el("span", { className: "badge badge-low", text: "Sources disagree" }) : null; }
+
     function describeCondition(c) {
       var meta = c.date ? "Since " + fmtDate(c.date) : "";
       if (c.abatement) meta = (meta ? meta + " · " : "") + "Ended " + fmtDate(c.abatement);
-      return [el("span", { className: "item-title", text: c.name }), meta ? el("span", { className: "sub", text: meta }) : null];
+      return [el("span", { className: "item-title", text: c.name }), disagreeBadge(c), meta && !c.conflict ? el("span", { className: "sub", text: meta }) : null,
+        conflictView(c, function (v) { return v.current ? "Active" + (v.date ? " since " + fmtDate(v.date) : "") : "Resolved" + (v.abatement ? " " + fmtDate(v.abatement) : ""); }),
+        c.conflict ? null : sourceChips(c)];
     }
 
     function renderConditions(conditions) {
@@ -1310,8 +1685,14 @@
     function describeMedication(m) {
       var children = [el("span", { className: "item-title", text: m.name })];
       if (m.status === "on-hold") children.push(el("span", { className: "badge badge-neutral", text: "On hold" }));
-      var meta = [m.dose, m.date ? "Prescribed " + fmtDate(m.date) : ""].filter(Boolean).join(" · ");
+      if (m.conflict) children.push(disagreeBadge(m));
+      var meta = [m.dose, m.date && !m.conflict ? "Prescribed " + fmtDate(m.date) : ""].filter(Boolean).join(" · ");
       if (meta) children.push(el("span", { className: "sub", text: meta }));
+      var versions = conflictView(m, function (v) {
+        var word = v.current ? (v.status === "on-hold" ? "On hold" : "Active") : (v.status ? v.status.charAt(0).toUpperCase() + v.status.slice(1) : "Not current");
+        return word + (v.date ? (v.current ? ", prescribed " : ", recorded ") + fmtDate(v.date) : "");
+      });
+      if (versions) children.push(versions); else if (sourceChips(m)) children.push(sourceChips(m));
       return children;
     }
 
@@ -1329,7 +1710,7 @@
     function renderImmunizations(imms) {
       var body = $("immunizations-body");
       if (sectionMessage(body, imms.ok, imms.items.length ? "" : "No vaccines recorded.", "vaccines")) return;
-      var describe = function (i) { return [el("span", { className: "item-title", text: i.name }), el("span", { className: "sub", text: fmtDate(i.date) || "No date" })]; };
+      var describe = function (i) { return [el("span", { className: "item-title", text: i.name }), el("span", { className: "sub", text: fmtDate(i.date) || "No date" }), sourceChips(i)]; };
       body.appendChild(itemList(imms.items.slice(0, 6), describe));
       var older = pastDetails("Older vaccines", imms.items.slice(6), describe);
       if (older) body.appendChild(older);
@@ -1521,6 +1902,13 @@
       p.gap(6);
     }
 
+    // "[from A; also in B]" or "[sources disagree: A active, B stopped]" when merged.
+    function pdfSources(item) {
+      if (!app.multi || !item.sources) return "";
+      if (item.conflict) return " [sources disagree: " + item.conflict.map(function (v) { return v.source + " " + (v.current ? "active" : (v.status || "not current")); }).join(", ") + "]";
+      return " [from " + item.sources[0] + (item.sources.length > 1 ? "; also in " + item.sources.slice(1).join(", ") : "") + "]";
+    }
+
     function pdfList(p, title, items, describe, emptyText) {
       p.heading(title);
       if (!items.length) p.line(emptyText);
@@ -1543,14 +1931,19 @@
     function buildSummaryPdf(chosen, parts) {
       var d = app.data, p = newPdf(), has = function (k) { return chosen.indexOf(k) >= 0; };
       pdfHeader(p, "Health summary");
+      if (app.multi) {
+        pdfList(p, "Sources", app.sources.filter(function (s) { return s.data; }), function (s) {
+          return s.name + (s.kind === "simulated" ? " - simulated demo data" : "") + " - updated " + new Date(s.updated).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+        }, "");
+      }
       if (has("allergies")) pdfList(p, "Allergies", d.allergies.current,
         function (a) { return a.name + (a.reaction ? " (reaction: " + a.reaction + ")" : "") + (a.high ? " - high risk" : ""); },
         d.allergies.ok ? "No known allergies recorded." : "Allergies could not be loaded.");
       if (has("medications")) pdfList(p, app.deceased ? "Medications as last recorded" : "Current medications", d.medications.current,
-        function (m) { return m.name + (m.dose ? " - " + m.dose : "") + (m.status === "on-hold" ? " (on hold)" : ""); },
+        function (m) { return m.name + (m.dose ? " - " + m.dose : "") + (m.status === "on-hold" ? " (on hold)" : "") + pdfSources(m); },
         d.medications.ok ? "No current medications recorded." : "Medications could not be loaded.");
       if (has("conditions")) pdfList(p, app.deceased ? "Conditions as last recorded" : "Active conditions", d.conditions.current,
-        function (c) { return c.name + (c.date ? " - since " + fmtDate(c.date) : ""); },
+        function (c) { return c.name + (c.date ? " - since " + fmtDate(c.date) : "") + pdfSources(c); },
         d.conditions.ok ? "No active conditions recorded." : "Conditions could not be loaded.");
       if (has("immunizations")) pdfList(p, "Vaccines", d.immunizations.items,
         function (i) { return i.name + (i.date ? " - " + fmtDate(i.date) : ""); },
@@ -1630,14 +2023,19 @@
 
     // Picks the FHIR resources for each chosen section: only current items and the
     // latest result per test, so the clinic gets a short, relevant summary.
+    // Returns { resource, uri } for each item. With several sources, a merged
+    // item shares one copy, or every version when sources disagree.
     function resourcesFor(key) {
       var d = app.data;
-      if (key === "conditions") return d.conditions.current.map(function (c) { return c.resource; });
-      if (key === "allergies") return d.allergies.current.map(function (a) { return a.resource; });
-      if (key === "medications") return d.medications.current.map(function (m) { return m.resource; });
-      if (key === "immunizations") return d.immunizations.items.map(function (i) { return i.resource; });
-      if (key === "results") return d.results.rows.map(function (r) { return r.resource; });
-      return [];
+      var list = key === "conditions" ? d.conditions.current : key === "allergies" ? d.allergies.current
+        : key === "medications" ? d.medications.current : key === "immunizations" ? d.immunizations.items
+        : key === "results" ? d.results.rows : [];
+      var out = [];
+      list.forEach(function (item) {
+        if (item.share) item.share.forEach(function (x) { out.push(x); });
+        else out.push({ resource: item.resource, uri: null });
+      });
+      return out;
     }
 
     function uuid() { return crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, function (c) { return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16); }); }
@@ -1666,8 +2064,11 @@
       var entries = [{ fullUrl: patientUrl, resource: JSON.parse(JSON.stringify(app.patient)) }];
       var dataKeys = chosen.filter(function (k) { return k !== "intake" && k !== "details"; });
       dataKeys.forEach(function (key) {
-        resourcesFor(key).forEach(function (resource) {
+        resourcesFor(key).forEach(function (entry) {
+          var resource = entry.resource;
           var copy = JSON.parse(JSON.stringify(resource));
+          // Provenance: meta.source names the system each resource came from.
+          if (app.multi && entry.uri) { copy.meta = copy.meta || {}; copy.meta.source = entry.uri; }
           // fhirclient put the full Medication inside medicationReference; turn it back into a code.
           if (copy.medicationReference && copy.medicationReference.resourceType === "Medication") {
             copy.medicationCodeableConcept = copy.medicationReference.code || { text: medicationName(resource) };
