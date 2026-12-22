@@ -79,9 +79,6 @@
     // unless the sandbox cannot be reached. A different iss on the query
     // string wins, so the SMART Launcher can still start this same page.
     function authorize(patientId) {
-      // A new sign-in starts fresh: forget any health systems connected
-      // during an earlier session in this tab.
-      try { sessionStorage.removeItem("carrycare-sources"); } catch (e) { /* storage blocked */ }
       FHIR.oauth2.authorize({
         clientId: "my_web_app",             // public client, no secret needed in the sandbox
         scope: SCOPE,
