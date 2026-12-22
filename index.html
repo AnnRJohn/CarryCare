@@ -224,6 +224,7 @@
     .item-title { font-weight: 700; }
     .med-intro { margin: .25rem 0 .2rem; }
     .med-h { font-size: 1.02rem; margin: 1rem 0 .4rem; }
+    .med-hint { margin: -.25rem 0 .4rem; }
     .med-row { display: flex; justify-content: space-between; align-items: flex-start; gap: .35rem .75rem; flex-wrap: wrap; }
     .med-row .item-title { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
     .med-badges { display: flex; flex-wrap: wrap; gap: .35rem; }
@@ -1116,6 +1117,7 @@
       if (app.lastSeen) select.appendChild(new Option("Since I last opened CarryCare", "last"));
       select.appendChild(new Option("Latest 3 months of my record", "3m"));
       select.appendChild(new Option("Latest 12 months of my record", "12m"));
+      select.appendChild(new Option("All of my record", "all"));
       select.value = app.lastSeen && newItems(timeOf(app.lastSeen)).length ? "last" : "12m";
       select.addEventListener("change", renderWhatsNew);
       renderWhatsNew();
@@ -1132,26 +1134,36 @@
       return Math.max.apply(null, times.concat([0]));
     }
 
-    function newItems(since) {
+    // With all = true (the "All of my record" choice) resolved conditions and
+    // stopped or completed medications are listed too.
+    function newItems(since, all) {
       var d = app.data, out = [];
       d.results.rows.forEach(function (r) { if (timeOf(r.date) > since) out.push({ kind: "Result", t: timeOf(r.date), text: r.name + ": " + r.value.text, flag: r.flag, date: r.date }); });
       d.conditions.current.forEach(function (c) { if (timeOf(c.date) > since) out.push({ kind: "Condition", t: timeOf(c.date), text: c.name, date: c.date }); });
       d.medications.current.forEach(function (m) { if (timeOf(m.date) > since) out.push({ kind: "Medication", t: timeOf(m.date), text: m.name, date: m.date }); });
       d.immunizations.items.forEach(function (i) { if (timeOf(i.date) > since) out.push({ kind: "Vaccine", t: timeOf(i.date), text: i.name, date: i.date }); });
+      if (all) {
+        d.conditions.past.forEach(function (c) { out.push({ kind: "Condition", t: timeOf(c.date), text: c.name, note: "Resolved or inactive", date: c.date }); });
+        d.medications.past.forEach(function (m) { out.push({ kind: "Medication", t: timeOf(m.date), text: m.name, note: "Not taking", date: m.date }); });
+      }
       return out.sort(function (a, b) { return b.t - a.t; });
     }
 
     var NEW_SHOWN = 10;
     function renderWhatsNew() {
       var mode = $("whatsnew-since").value, newest = newestRecordTime(), since;
-      if (mode === "last" && app.lastSeen) since = timeOf(app.lastSeen);
+      if (mode === "all") since = -Infinity;
+      else if (mode === "last" && app.lastSeen) since = timeOf(app.lastSeen);
       else since = newest - (mode === "3m" ? 91 : 365) * DAY;
-      app.newSince = since;
-      var items = newItems(since), note = $("whatsnew-note"), body = clear($("whatsnew-body"));
+      app.newSince = mode === "all" ? null : since;   // nothing is marked New when everything is shown
+      var items = newItems(since, mode === "all"), note = $("whatsnew-note"), body = clear($("whatsnew-body"));
       if (mode === "last") {
         note.textContent = items.length
           ? items.length + " update" + (items.length === 1 ? "" : "s") + " since you last opened CarryCare on " + fmtDate(app.lastSeen) + "."
           : "Nothing has changed since you last opened CarryCare on " + fmtDate(app.lastSeen) + ".";
+      } else if (mode === "all") {
+        note.textContent = (!app.lastSeen ? "This is your first visit on this device. Next time, CarryCare will show what's changed since today. " : "") +
+          "Showing all " + items.length + " items in your record, newest first.";
       } else {
         var range = newest ? fmtDate(new Date(since).toISOString()) + " to " + fmtDate(new Date(newest).toISOString()) : "";
         note.textContent = (!app.lastSeen ? "This is your first visit on this device. Next time, CarryCare will show what's changed since today. " : "") +
@@ -1160,12 +1172,18 @@
       if (!items.length) {
         body.appendChild(el("p", { className: "muted", text: mode === "last" ? "Choose a range above to see the latest part of your record." : "No new items in this range." }));
       } else {
-        body.appendChild(itemList(items.slice(0, NEW_SHOWN), function (i) {
+        var describe = function (i) {
           return [el("span", { className: "new-kind", text: i.kind }), el("span", { className: "item-title", text: i.text }),
             i.flag ? el("span", { className: "badge badge-" + i.flag.kind, text: i.flag.label }) : null,
-            el("span", { className: "sub", text: fmtDate(i.date) })];
-        }));
-        if (items.length > NEW_SHOWN) body.appendChild(el("p", { className: "hint", text: "And " + (items.length - NEW_SHOWN) + " more. New results are marked New in Recent results." }));
+            i.note ? el("span", { className: "badge badge-neutral", text: i.note }) : null,
+            el("span", { className: "sub", text: fmtDate(i.date) || "No date" })];
+        };
+        body.appendChild(itemList(items.slice(0, NEW_SHOWN), describe));
+        if (items.length > NEW_SHOWN && mode === "all") {
+          var more = el("details", { className: "no-print" }, [el("summary", { text: "Show " + (items.length - NEW_SHOWN) + " more" })]);
+          more.appendChild(itemList(items.slice(NEW_SHOWN), describe));
+          body.appendChild(more);
+        } else if (items.length > NEW_SHOWN) body.appendChild(el("p", { className: "hint", text: "And " + (items.length - NEW_SHOWN) + " more. New results are marked New in Recent results." }));
       }
       renderResults(app.data.results);
     }
@@ -1769,17 +1787,31 @@
       return children;
     }
 
-    // Prescribed medications: current ones first, then the five most recent
-    // stopped or completed ones; older ones fold away. Then what the patient added.
+    // Two groups: medicines being taken (active or on hold in the record, and
+    // not marked Stopped in Review my list), and medicines not being taken
+    // (stopped, completed or cancelled in the record, or marked Stopped by the
+    // patient). Then what the patient added.
     function renderMedications(meds) {
       var body = $("medications-body");
       if (sectionMessage(body, meds.ok, "", "medications")) return;
+      var stoppedByYou = function (m) { var a = app.review && app.review.meds[itemId(m)]; return !!(a && a.status === "stopped"); };
+      var taking = meds.current.filter(function (m) { return !stoppedByYou(m); });
+      var notTaking = meds.current.filter(stoppedByYou).concat(meds.past);
+
       body.appendChild(el("h3", { className: "med-h", text: "Prescribed medications" }));
-      var shown = meds.current.concat(meds.past.slice(0, 5));
-      if (!meds.current.length) body.appendChild(el("p", { className: "muted", text: "No current medications recorded." }));
-      if (shown.length) body.appendChild(itemList(shown, describeMedication));
-      var older = pastDetails("Older prescriptions", meds.past.slice(5), describeMedication);
-      if (older) body.appendChild(older);
+      if (taking.length) body.appendChild(itemList(taking, describeMedication));
+      else body.appendChild(el("p", { className: "muted", text: "No current medications recorded." }));
+
+      body.appendChild(el("h3", { className: "med-h", text: "Not taking" }));
+      body.appendChild(el("p", { className: "hint med-hint", text: "Stopped or completed prescriptions, and any you marked as stopped." }));
+      if (notTaking.length) {
+        body.appendChild(itemList(notTaking.slice(0, 5), describeMedication));
+        var older = pastDetails("Show more", notTaking.slice(5), describeMedication);
+        if (older) body.appendChild(older);
+      } else {
+        body.appendChild(el("p", { className: "muted", text: "None recorded." }));
+      }
+
       if (app.review && app.review.addedMeds.length) {
         body.appendChild(el("h3", { className: "med-h", text: "Added by you" }));
         body.appendChild(itemList(app.review.addedMeds, function (t) { return [el("span", { className: "med-row" }, [el("span", { className: "item-title", text: t }), el("span", { className: "med-badges" }, [el("span", { className: "badge badge-new", text: "Added by you" })])]), el("span", { className: "sub", text: "Not in your record" })]; }));
