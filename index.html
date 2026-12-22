@@ -768,7 +768,7 @@
       "Your QR code is ready.": "Votre code QR est prêt.", "Your health summary is ready.": "Votre résumé de santé est prêt.",
       "Your most recent result for each test. Results outside the normal range are listed first.": "Votre résultat le plus récent pour chaque analyse. Les résultats hors normes sont présentés en premier.",
       "Your name": "Votre nom", "Your relationship": "Votre lien avec la personne", "health check": "vérification du site", "or open the": "ou ouvrez la",
-      "Sections": "Sections", "Patient": "Patient", "Date": "Date", "Allergies": "Allergies",
+      "Sections": "Sections", "Patient": "Patient", "Date": "Date", "Allergies": "Allergies", "as needed": "au besoin",
       // Sentences that appear inside longer messages
       "This is your first visit on this device.": "C'est votre première visite sur cet appareil.",
       "Next time, CarryCare will show what's changed since today.": "La prochaine fois, CarryCare affichera ce qui a changé depuis aujourd'hui.",
@@ -816,6 +816,7 @@
       [/^Works until (.+)$/, "Valide jusqu'au $1"],
       [/^(\d+) years$/, "$1 ans"], [/^(\d+) days$/, "$1 jours"], [/^(\d+) hours$/, "$1 heures"],
       [/^Prescribed (.+)$/, "Prescrit le $1"],
+      [/^(.+) · Prescribed (.+)$/, function (m, dose, d) { return (dose === "as needed" ? "au besoin" : dose) + " · Prescrit le " + d; }],
       [/^Since (.+?) · Ended (.+)$/, "Depuis le $1 · Terminé le $2"], [/^Since (.+)$/, "Depuis le $1"],
       [/^Under (.+)$/, "Moins de $1"], [/^Over (.+)$/, "Plus de $1"],
       [/^↑ Up from (.+)$/, "↑ En hausse par rapport à $1"], [/^↓ Down from (.+)$/, "↓ En baisse par rapport à $1"],
