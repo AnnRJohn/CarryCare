@@ -716,6 +716,10 @@
             <section class="section not-card no-print" id="trusted-section" aria-labelledby="trusted-title">
               <h2 id="trusted-title">People I trust</h2>
               <p class="hint">Choose who else can see your health information, what each person sees and for how long. Sharing it with family or friends needs your consent, and you can withdraw access at any time.</p>
+              <h3 class="med-h">On your health record</h3>
+              <p class="hint med-hint">Contacts and consent decisions your clinic has recorded. To change these, ask your clinic.</p>
+              <div id="trusted-record"><p class="muted">Loading…</p></div>
+              <h3 class="med-h">Shared by you in CarryCare</h3>
               <ul class="list trusted-list" id="trusted-list"></ul>
               <p class="muted" id="trusted-empty">You haven't given anyone access yet.</p>
               <p class="error-text" id="trusted-error" role="alert"></p>
@@ -2674,7 +2678,7 @@
     // Builds the CMS PatientSharedBundle: a "collection" Bundle with the Patient,
     // the chosen US Core resources from the record, a readable PDF of them, and
     // (if chosen and filled in) the patient's check-in note as a second PDF.
-    function buildSharedBundle(chosen) {
+    function buildSharedBundle(chosen, extra) {
       var patientUrl = "urn:uuid:" + uuid();
       var entries = [{ fullUrl: patientUrl, resource: JSON.parse(JSON.stringify(app.patient)) }];
       var dataKeys = chosen.filter(function (k) { return k !== "intake" && k !== "details"; });
@@ -2709,6 +2713,7 @@
         entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "51855-5", "Patient Note",
           app.caregiver ? "Details reported by caregiver " + caregiverText() : "Details reported by the patient", pdfBase64(buildPatientNotePdf(parts))) });
       }
+      if (extra) extra(patientUrl).forEach(function (e) { entries.push(e); });
       var json = JSON.stringify({ resourceType: "Bundle", type: "collection", timestamp: new Date().toISOString(), entry: entries });
       // Point references to the patient at the Patient entry inside this bundle.
       return { json: json.split('"Patient/' + app.patient.id + '"').join('"' + patientUrl + '"'), noteIncluded: noteIncluded };
@@ -2758,8 +2763,8 @@
     // Builds the bundle for the chosen sections, encrypts it, hosts it on the
     // SMART Health Link server and returns { link, id, token, exp, noteIncluded }.
     // Used by the check-in pass and by People I trust.
-    async function publishSummary(chosen, seconds, label, progress) {
-      var built = buildSharedBundle(chosen);
+    async function publishSummary(chosen, seconds, label, progress, extra) {
+      var built = buildSharedBundle(chosen, extra);
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
       var token = await new jose.CompactEncrypt(new TextEncoder().encode(built.json))
@@ -2983,10 +2988,11 @@
       btn.disabled = true;
       try {
         var seconds = parseInt($("tp-duration").value, 10);
-        var made = await publishSummary(sections, seconds, "Health summary from " + APP_NAME + " for " + name,
-          function (t) { $("tp-status").textContent = t; });
         var person = { name: name.slice(0, 80), relationship: rel.slice(0, 60), role: role, sections: sections,
-                       grantedAt: new Date().toISOString(), exp: made.exp, linkId: made.id, token: made.token };
+                       grantedAt: new Date().toISOString(), exp: Math.floor(Date.now() / 1000) + seconds };
+        var made = await publishSummary(sections, seconds, "Health summary from " + APP_NAME + " for " + name,
+          function (t) { $("tp-status").textContent = t; }, consentResources(person));
+        person.exp = made.exp; person.linkId = made.id; person.token = made.token;
         app.trusted.people.unshift(person);
         trustedLog("Gave " + person.name + " (" + ROLES[role].label + ") access to " + sectionNames(sections) + " until " + expDate(person));
         saveTrusted(); renderTrusted();
@@ -3010,7 +3016,65 @@
     });
     $("trusted-done").addEventListener("click", function () { $("trusted-new").hidden = true; $("trusted-new-link").value = ""; $("trusted-open").focus(); });
 
-    function setupTrusted() { app.trusted = loadTrusted(); renderTrusted(); }
+
+    // Reads RelatedPerson and Consent for the patient (read-only) and lists
+    // them under "On your health record". Runs after the summary has loaded.
+    var CONSENT_CLASS = { allergies: "AllergyIntolerance", medications: "MedicationRequest", conditions: "Condition",
+                          immunizations: "Immunization", results: "Observation", details: "DocumentReference" };
+    function loadOnRecord() {
+      var pid = app.client.patient.id, body = $("trusted-record");
+      Promise.all([
+        searchAll("RelatedPerson", "RelatedPerson?patient=" + enc(pid) + "&_count=50"),
+        searchAll("Consent", "Consent?patient=" + enc(pid) + "&_count=50")
+      ]).then(function (res) {
+        clear(body);
+        var people = res[0].items.filter(function (r) { return r.active !== false; });
+        var consents = res[1].items.filter(function (c) { return c.status !== "entered-in-error"; });
+        if (!res[0].ok && !res[1].ok) { body.appendChild(el("p", { className: "error-text", text: "We couldn't load the contacts and consents on your record right now. Your record may still have some, so please check with your clinic." })); return; }
+        if (!res[0].ok) body.appendChild(el("p", { className: "error-text", text: "We couldn't load the contacts on your record right now." }));
+        if (!res[1].ok) body.appendChild(el("p", { className: "error-text", text: "We couldn't load the consent decisions on your record right now." }));
+        if (!people.length && !consents.length) {
+          var none = res[0].ok && res[1].ok ? "No contacts or consent decisions are recorded on your health record."
+                   : res[0].ok ? "No contacts are recorded on your health record." : "No consent decisions are recorded on your health record.";
+          body.appendChild(el("p", { className: "muted", text: none }));
+          return;
+        }
+        var items = people.map(function (r) {
+          return [el("span", { className: "item-title", text: formatName(r) || "Name not recorded" }),
+            el("span", { className: "sub", text: ["Contact", (r.relationship || []).map(codeText).filter(Boolean).join(", "), formatPhone(r.telecom)].filter(Boolean).join(" · ") })];
+        }).concat(consents.map(function (c) {
+          var type = c.provision && c.provision.type === "deny" ? "Restriction" : "Consent";
+          var what = codeText(c.scope) || ((c.category || []).map(codeText).filter(Boolean)[0]) || "Consent decision";
+          return [el("span", { className: "item-title", text: type + ": " + what }),
+            el("span", { className: "sub", text: [c.status ? c.status.charAt(0).toUpperCase() + c.status.slice(1) : "", c.dateTime ? "Recorded " + fmtDate(c.dateTime) : ""].filter(Boolean).join(" · ") })];
+        }));
+        body.appendChild(itemList(items, function (x) { return x; }));
+      });
+    }
+
+    // The person and the patient's consent, as FHIR, added to that person's
+    // shared bundle (not written to the record). Marked patient-asserted.
+    function consentResources(person) {
+      return function (patientUrl) {
+        var rpUrl = "urn:uuid:" + uuid();
+        var related = { resourceType: "RelatedPerson", meta: PATAST, active: true, patient: { reference: patientUrl },
+          name: [{ text: person.name }],
+          relationship: [{ text: ROLES[person.role].label }].concat(person.relationship ? [{ text: person.relationship }] : []) };
+        var consent = { resourceType: "Consent", meta: PATAST, status: "active",
+          scope: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/consentscope", code: "patient-privacy", display: "Privacy Consent" }] },
+          category: [{ coding: [{ system: "http://loinc.org", code: "59284-0", display: "Patient Consent" }] }],
+          patient: { reference: patientUrl }, dateTime: person.grantedAt, performer: [{ reference: patientUrl }],
+          policyRule: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ActCode", code: "OPTIN", display: "opt-in" }],
+            text: "Express consent given by " + (app.caregiver ? "caregiver " + caregiverText() : "the patient") + " in " + APP_NAME + ". It can be withdrawn at any time." },
+          provision: { type: "permit", period: { start: person.grantedAt, end: new Date(person.exp * 1000).toISOString() },
+            actor: [{ role: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ParticipationType", code: "IRCP", display: "information recipient" }] }, reference: { reference: rpUrl } }],
+            action: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/consentaction", code: "access", display: "Access" }] }],
+            "class": person.sections.map(function (k) { return { system: "http://hl7.org/fhir/resource-types", code: CONSENT_CLASS[k] }; }) } };
+        return [{ fullUrl: rpUrl, resource: related }, { fullUrl: "urn:uuid:" + uuid(), resource: consent }];
+      };
+    }
+
+    function setupTrusted() { app.trusted = loadTrusted(); renderTrusted(); loadOnRecord(); }
 
 
     // "Change what's shared": shows the options again under an active QR code.
