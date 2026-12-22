@@ -138,7 +138,8 @@
     .avatar { width: 4rem; height: 4rem; border-radius: 50%; background: var(--pollen); color: var(--pollen-ink); display: grid; place-items: center; font-weight: 700; font-size: 1.35rem; flex: none; }
     .patient h1 { color: var(--on-spruce); }
     .facts { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: .45rem 0 0; padding: 0; list-style: none; color: var(--on-spruce-muted); font-size: .98rem; }
-    .facts strong { color: var(--on-spruce); font-weight: 700; }
+    .facts strong { color: var(--on-spruce); font-weight: 700; overflow-wrap: anywhere; }
+    .facts li { min-width: 0; }
     .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1px; margin: 1.5rem 0 0; padding: 0; list-style: none; background: rgba(255,255,255,.14); border-radius: var(--r-panel); overflow: hidden; }
     .tile { background: var(--spruce); padding: .8rem 1.1rem; }
     .tile-label { display: block; font-size: .88rem; color: var(--on-spruce-muted); }
@@ -1381,6 +1382,19 @@
       return null;
     }
 
+    // Reads the Medical Record Number: the Patient.identifier whose type is
+    // "MR" (HL7 v2 table 0203). Other identifiers (SSN, licence, passport) are
+    // never shown.
+    function medicalRecordNumber(patient) {
+      var ids = Array.isArray(patient.identifier) ? patient.identifier : [];
+      var mr = ids.filter(function (id) {
+        var type = id && id.type;
+        var coded = type && Array.isArray(type.coding) && type.coding.some(function (c) { return c && c.code === "MR"; });
+        return id && id.value && (coded || (type && /medical record/i.test(type.text || "")));
+      })[0];
+      return mr ? String(mr.value) : "";
+    }
+
     function renderIdentity(patient) {
       var name = formatName(patient);
       $("record-title").textContent = name ? "Health summary for " + name : "Health summary";
@@ -1390,7 +1404,7 @@
       $("avatar").textContent = initials;
       var gender = patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "Not recorded";
       var died = deceasedInfo(patient);
-      var facts = [["Gender", gender], ["Born", fmtDate(patient.birthDate) || "Not recorded"]];
+      var facts = [["Gender", gender], ["MRN", medicalRecordNumber(patient) || "Not recorded"], ["Born", fmtDate(patient.birthDate) || "Not recorded"]];
       if (died) {
         facts.push(["Died", fmtDate(died.date) || "Date not recorded"]);
         if (died.date && formatAge(patient.birthDate, died.date)) facts.push(["Age at death", formatAge(patient.birthDate, died.date)]);
