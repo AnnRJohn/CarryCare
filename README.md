@@ -48,6 +48,17 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
 
 **Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign; newest-first results with flags, ranges and trends; current vs. past filtering; the two patient forms; the CMS Kill the Clipboard bundle with PDFs; expiring, revocable QR codes; a patient chooser; and handling for deceased patients.
 
+### Connected sources (prototype)
+
+**Connect another health system** lets the patient combine records from more than one FHIR server into one summary:
+
+- **A real SMART on FHIR connection.** The patient enters a FHIR server address and client ID, and CarryCare runs the same SMART sign-in for that server. The primary session is saved first and restored when the browser comes back, so each source keeps its own access token.
+- **An identity check.** A source is merged only if its Patient has the same family name and birth date as the primary sign-in. Otherwise it's listed as **Not merged**, with the reason.
+- **A simulated source, clearly labelled.** *Riverside Hospital (simulated)* is made-up demo data built from the current record (one medication recorded as stopped, one duplicate medication, one extra medication and one duplicate condition). It exists because every sandbox patient is a different synthetic person, so the merging can't otherwise be shown.
+- **Merging.** Items are grouped by their first code (RxNorm, SNOMED CT, LOINC or CVX), or by name. Duplicates show once with **From** and **Also in** labels. When sources disagree (active in one, stopped in another), both versions are shown side by side with a **Sources disagree** label and a banner. CarryCare never chooses.
+- **Provenance in what's shared.** In the QR bundle, each resource's `meta.source` names the system it came from, and both versions of a disagreement are included. The PDF starts with a **Sources** list and labels each item.
+- **Limits.** Extra sources last for the browser session only. Real health systems need app registration and their own client IDs.
+
 ## Requirement 2: FHIR data retrieval and use
 
 **Sandbox:** `https://launch.smarthealthit.org/v/r4/sim/…/fhir` (FHIR R4, synthetic data).
