@@ -59,7 +59,7 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
 
 | Resource | Requests (all GET) | Used for |
 | --- | --- | --- |
-| Patient | `Patient/{id}` (via `client.patient.read()`) | Name, gender, birth date, age, deceased date; prefills phone, email, address, emergency contact (`contact`) and provider (`generalPractitioner`) |
+| Patient | `Patient/{id}` (via `client.patient.read()`) | Name, gender, MRN (the `identifier` whose type is `MR`; other identifiers such as SSN are never shown), birth date, age, deceased date; prefills phone, email, address, emergency contact (`contact`) and provider (`generalPractitioner`) |
 | Condition | `Condition?patient={id}&_count=100` | Active conditions; resolved ones in a collapsible history |
 | AllergyIntolerance | `AllergyIntolerance?patient={id}&_count=100` | Allergy alert, with reaction and high-risk criticality |
 | MedicationRequest | `MedicationRequest?patient={id}&_count=100` | Current medications and dosage; stopped ones in history |
