@@ -45,8 +45,12 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
 - Fill in **My check-in details** instead of a paper intake form: reason for visit, symptoms, medicines not in the record, new allergies, insurance and questions for the doctor.
 - Choose what to share and create a **check-in pass**: a QR code that works for 15 minutes (front desk), 48 hours (online check-in, with a copy-link button) or 7 days, with **Stop sharing now**.
 - **Download PDF summary**, or **Print emergency card** with allergies, conditions, medications, emergency contact and the QR code.
+- See **What's new**: items added to the record since they last opened CarryCare on this device, or in the latest 3 or 12 months of the record. New results carry a **New** badge.
+- Turn on **Caregiver mode** ("Managing this record for someone else?") as a parent, guardian or family member. The pass and the shared PDFs then say who shared it ("Shared by Ana Lopez (Daughter), caregiver").
+- **Share with family instead**: a 7-day link with allergies, medications, conditions and personal details, to send to a family member or caregiver.
+- Use the app in **English or French** (button in the top bar).
 
-**Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign; newest-first results with flags, ranges and trends; current vs. past filtering; the two patient forms; the CMS Kill the Clipboard bundle with PDFs; expiring, revocable QR codes; a patient chooser; and handling for deceased patients.
+**Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign; newest-first results with flags, ranges and trends; current vs. past filtering; the two patient forms; the CMS Kill the Clipboard bundle with PDFs; expiring, revocable QR codes; a patient chooser; handling for deceased patients; What's new; caregiver mode and family sharing; and a French version.
 
 ## Requirement 2: FHIR data retrieval and use
 
@@ -66,7 +70,7 @@ Each search follows the Bundle's `next` link for up to 3 pages. The start page's
 
 **How the resources relate:** every clinical resource points to its patient through a reference (`subject` or `patient`, e.g. `"Patient/76d2…"`), and every search is filtered to the signed-in patient's id from the launch context. A `MedicationRequest` names its drug either in `medicationCodeableConcept` or through `medicationReference` to a `Medication`. Observations are grouped by their first `code.coding`; blood pressure is one Observation (`85354-9`) with systolic (`8480-6`) and diastolic (`8462-4`) in `component`.
 
-**Code:** all requests are in `index.html`: `start()` runs the reads; `searchAll()` runs each search with paging; `prepareConditions()`, `prepareAllergies()`, `prepareMedications()`, `prepareImmunizations()` and `prepareResults()` filter and sort; `obsValue()`, `obsFlag()`, `obsRange()` and `trendText()` read Observations; `recordDetails()` reads the Patient's contact fields; `loadSandboxPatients()` builds the patient list.
+**Code:** all requests are in `index.html`: `start()` runs the reads; `searchAll()` runs each search with paging; `prepareConditions()`, `prepareAllergies()`, `prepareMedications()`, `prepareImmunizations()` and `prepareResults()` filter and sort; `obsValue()`, `obsFlag()`, `obsRange()` and `trendText()` read Observations; `recordDetails()` reads the Patient's contact fields; `loadSandboxPatients()` builds the patient list; `setupWhatsNew()` and `newItems()` find items dated after the chosen point using each resource's own date (`onsetDateTime`/`recordedDate`, `authoredOn`, `occurrenceDateTime`, `effectiveDateTime`).
 
 ## Requirement 3: SMART workflow and settings
 
@@ -94,6 +98,8 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 - **Deceased patients:** when `Patient.deceasedDateTime` or `deceasedBoolean` is set, the page shows a respectful notice with the date of death (or says it isn't recorded), "Died" and "Age at death" instead of a current age, relabels lists as "as last recorded", and turns off check-in and sharing.
 - Patient-entered details are labelled in the shared PDF as reported by the patient and "not verified against the official record".
 - **Limitations shown to the user:** each search reads up to 3 pages of 100; the app does not check for drug interactions; data is shown as the sandbox recorded it.
+- **What's new:** the sandbox's records end around 2020, so "the last 12 months" of the calendar would be empty. CarryCare instead offers "since I last opened CarryCare" (stored per patient in this browser) or the latest 3 or 12 months **of the record**, and the note under the menu states the exact date range shown.
+- **French:** all interface text, messages, dates and numbers switch to Canadian French (`fr-CA`), and `<html lang>` changes so screen readers pronounce it correctly. Data from the record (condition, medication and test names as coded) stays as recorded. PDFs and shared files stay in English because they are read by clinic staff.
 - **Accessibility:** the typeface is Atkinson Hyperlegible (designed for low-vision readers). Semantic headings, a skip link, table captions with row and column headers, live regions for loading and errors, visible focus, 44 px touch targets, dark mode, reduced motion and a stacked phone layout.
 
 ## Requirement 5: Responsible development
@@ -101,7 +107,8 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 - **Synthetic data:** the app connects only to the SMART Health IT sandbox, whose patients are synthetic. A banner on every page says so. It must not be used with real patient data.
 - **Secret protection:** the repository contains no passwords, tokens or client secrets. The app is a public client with no secret. The access token exists only in the browser tab's `sessionStorage` (managed by `fhirclient.js`), is never written to the repository, PDFs or shared files, and is cleared by **Sign out**. The SMART Health Link's 32-byte decryption key is generated in the browser and kept in the part of the link after `#`, which browsers do not send to servers.
 - **Recording:** the demo video uses synthetic sandbox patients only and does not show access tokens, the `code` in the sign-in redirect URL, or the full SMART Health Link (which contains its decryption key).
-- **Patient-entered data:** personal and check-in details are saved only in the browser's `localStorage`, sent only when the patient includes them in a QR code, and deleted on **Sign out**.
+- **Caregivers:** caregiver mode only labels what is shared; it does not prove the person is an authorised representative. A real app would verify proxy access through the patient portal. The caregiver's name is stored in this browser and removed on **Sign out**.
+- **Patient-entered data:** personal and check-in details are saved only in the browser's `localStorage`, sent only when the patient includes them in a QR code, and deleted on **Sign out**. The only thing kept after sign-out is the date CarryCare was last opened for each patient (no health data), so What's new can compare on the next visit.
 - **Safe rendering:** every value from the FHIR server is added to the page with `textContent`, never `innerHTML`. No health data goes in URLs or the browser console.
 - **Limitations:** read-only (no create, update or delete), so personal-detail updates don't change the official record; sandbox and synthetic data only; no identity verification (a real Kill the Clipboard app verifies identity at IAL2/AAL2); the SMART Health Link uses the public demonstration server `api.vaxx.link`, which supports the manifest flow but not the `U` flag.
 - **AI assistance:** parts of this app and README were written with an AI assistant (Claude) and reviewed by the author. `prompts/` holds the prompt used for an earlier version.
@@ -134,8 +141,8 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Start page, redirect target and the whole app: summary, forms, PDFs, check-in pass and sharing. |
-| `launch.html` | Starts patient standalone sign-in with `FHIR.oauth2.authorize()`; supports `?demo=1`, `?patient={id}` and `?picker=1`. |
+| `index.html` | Start page, redirect target and the whole app: summary, What's new, caregiver mode, forms, PDFs, check-in pass, sharing and the English/French text. |
+| `launch.html` | Starts patient standalone sign-in with `FHIR.oauth2.authorize()`; supports `?demo=1`, `?patient={id}` and `?picker=1`. Follows the same English/French setting. |
 | `demo-patients.js` | The demo patient list on the start page. Edit it to change, add or reorder demo patients. |
 | `health.html` | Static hosting check. |
 | `docs/` | Screenshots for this README. |
