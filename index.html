@@ -134,6 +134,8 @@
     .visit-list { margin: .8rem 0 0; display: grid; gap: .55rem; }
     .visit-list dt { font-weight: 700; }
     .visit-list dd { margin: .1rem 0 0; }
+    .care-item { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+    .care-item .badge { margin-left: 0; flex: none; }
 
     /* ---------------- Landing (signed out) ---------------- */
     .landing { padding: 2.5rem 0 3rem; }
@@ -535,6 +537,7 @@
             <li><a href="#medications-section">Medications</a></li>
             <li><a href="#review-section">Review my list</a></li>
             <li><a href="#immunizations-section">Vaccines</a></li>
+            <li><a href="#care-section">Care team</a></li>
             <li><a href="#details-section">My details</a></li>
             <li><a href="#intake-section">Check-in form</a></li>
             <li><a href="#share-section">Check-in pass</a></li>
@@ -601,6 +604,11 @@
             <section class="section not-card" id="immunizations-section" aria-labelledby="immunizations-title">
               <h2 id="immunizations-title">Vaccines</h2>
               <div id="immunizations-body"></div>
+            </section>
+
+            <section class="section" id="care-section" aria-labelledby="care-title">
+              <h2 id="care-title">Care team &amp; clinics</h2>
+              <div id="care-body"></div>
             </section>
 
             <section class="section card-only" aria-label="Emergency contact">
@@ -1040,10 +1048,12 @@
         searchAll("MedicationRequest", "MedicationRequest?patient=" + enc(pid) + "&_count=100", { resolveReferences: ["medicationReference"] }),
         searchAll("Immunization", "Immunization?patient=" + enc(pid) + "&_count=100"),
         searchAll("Observation", "Observation?patient=" + enc(pid) + "&category=laboratory,vital-signs&_sort=-date&_count=100"),
-        searchAll("Encounter", "Encounter?patient=" + enc(pid) + "&_sort=-date&_count=10", { pageLimit: 1 })
+        searchEncounters("Encounter?patient=" + enc(pid) + "&_sort=-date&_count=100" +
+          "&_include=Encounter:service-provider&_include=Encounter:participant&_include=Encounter:location")
       ]);
       app.raw = { conditions: found[0].items, medications: found[2].items, immunizations: found[3].items, observations: found[4].items };
       app.visit = prepareLastVisit(found[5]);
+      app.care = prepareCareTeam(found[5]);
 
       app.data = {
         conditions: prepareConditions(found[0]),
@@ -1060,6 +1070,7 @@
       renderMedications(app.data.medications);
       renderImmunizations(app.data.immunizations);
       renderLastVisit(app.visit);
+      renderCareTeam(app.care);
       setupWhatsNew(pid);
       app.caregiver = loadCaregiver();
       applyCaregiver();
@@ -1209,6 +1220,22 @@
     // Runs one FHIR search, following up to MAX_PAGES pages, and returns
     // { ok, items }. A failed search returns ok: false so the page can say
     // "couldn't load" instead of wrongly saying "none recorded".
+    // Encounter search that keeps the resources pulled in by _include
+    // (Organization, Practitioner, Location) next to the encounters.
+    function searchEncounters(url) {
+      return app.client.request(url, { pageLimit: MAX_PAGES, flat: true })
+        .then(function (items) {
+          var all = Array.isArray(items) ? items : [];
+          return { ok: true, items: all.filter(function (r) { return r && r.resourceType === "Encounter"; }),
+                   included: all.filter(function (r) { return r && r.resourceType !== "Encounter"; }) };
+        })
+        .catch(function (error) {
+          if (isAuthError(error)) app.sessionExpired = true;
+          console.warn("Encounter search failed");
+          return { ok: false, items: [], included: [], error: error };
+        });
+    }
+
     function searchAll(type, url, extra) {
       var options = Object.assign({ pageLimit: MAX_PAGES, flat: true }, extra || {});
       return app.client.request(url, options)
@@ -1761,7 +1788,8 @@
       var type = (Array.isArray(e.type) && e.type.length && codeText(e.type[0])) || ENCOUNTER_CLASS[e.class && e.class.code] || "Visit";
       var when = e.period && (e.period.start || e.period.end);
       var meta = [fmtDate(when) || "Date not recorded", ENCOUNTER_CLASS[e.class && e.class.code] && ENCOUNTER_CLASS[e.class.code] !== type ? ENCOUNTER_CLASS[e.class.code] : "",
-        visitDuration(e.period), (e.serviceProvider && e.serviceProvider.display) || (Array.isArray(e.location) && e.location[0] && e.location[0].location && e.location[0].location.display) || ""].filter(Boolean).join(" · ");
+        visitDuration(e.period), (e.serviceProvider && e.serviceProvider.display) ||
+          (app.care && app.care.byKey[refKey(e.serviceProvider)] && app.care.byKey[refKey(e.serviceProvider)].name) || (Array.isArray(e.location) && e.location[0] && e.location[0].location && e.location[0].location.display) || ""].filter(Boolean).join(" · ");
       var reasons = (e.reasonCode || []).map(codeText).filter(Boolean);
       body.appendChild(el("p", { className: "visit-title" }, [el("strong", { text: type })]));
       body.appendChild(el("p", { className: "sub", text: meta }));
@@ -1797,6 +1825,92 @@
         var target = document.getElementById(a.getAttribute("href").slice(1));
         a.parentNode.hidden = !target || target.hidden || !!target.closest("[hidden]");
       });
+    }
+
+    // ------------------------------------------------------------------
+    // Care team & clinics: the facilities (Organization), places (Location)
+    // and clinicians (Practitioner) named on the patient's visits, read with
+    // _include on the Encounter search, with how often and when last seen.
+    // ------------------------------------------------------------------
+    function refKey(ref) { return ref && ref.reference ? ref.reference.split("/").slice(-2).join("/") : ""; }
+    function formatAddress(a) {
+      if (!a) return "";
+      return [(a.line || []).join(", "), a.city, [a.state, a.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    }
+    function formatPhone(telecom) {
+      var t = (telecom || []).filter(function (x) { return x && x.system === "phone" && x.value; })[0];
+      if (!t) return "";
+      var d = String(t.value).replace(/\D/g, "");
+      return d.length === 10 ? d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6) : String(t.value);
+    }
+    function practitionerName(p) {
+      var n = (p.name || [])[0];
+      if (!n) return "";
+      if (n.text) return n.text;
+      return [(n.prefix || []).join(" "), (n.given || []).join(" "), n.family].filter(Boolean).join(" ");
+    }
+
+    function prepareCareTeam(res) {
+      var byKey = {};
+      res.included.forEach(function (r) { if (r && r.resourceType && r.id) byKey[r.resourceType + "/" + r.id] = r; });
+      var people = {}, order = [];
+      function note(ref, kind, when) {
+        var key = refKey(ref);
+        if (key && ["Organization", "Practitioner", "Location"].indexOf(key.split("/")[0]) < 0) return;
+        if (!key && ref && ref.display) key = kind + "|" + ref.display;   // named only, no reference
+        if (!key) return;
+        if (!people[key]) {
+          var r = byKey[key], name = "", detail = "", phone = "";
+          if (r && r.resourceType === "Practitioner") {
+            name = practitionerName(r);
+            var q = (r.qualification || [])[0];
+            detail = [q && codeText(q.code), formatAddress((r.address || [])[0])].filter(Boolean).join(" · ");
+            phone = formatPhone(r.telecom);
+          } else if (r) {
+            name = r.name || "";
+            detail = formatAddress(Array.isArray(r.address) ? r.address[0] : r.address);
+            phone = formatPhone(r.telecom);
+          }
+          name = name || ref.display || "";
+          if (!name) return;               // nothing we can show for this reference
+          people[key] = { key: key, kind: kind, name: name, detail: detail, phone: phone, visits: 0, last: "" };
+          order.push(key);
+        }
+        var p = people[key];
+        p.visits += 1;
+        if (when && (!p.last || when > p.last)) p.last = when;
+      }
+      res.items.forEach(function (e) {
+        if (["entered-in-error", "cancelled"].indexOf(e.status) >= 0) return;
+        var when = (e.period && (e.period.start || e.period.end)) || "";
+        note(e.serviceProvider, "Facility", when);
+        (e.location || []).forEach(function (l) { note(l.location, "Location", when); });
+        (e.participant || []).forEach(function (p) { note(p.individual, "Clinician", when); });
+      });
+      var list = order.map(function (k) { return people[k]; });
+      var rank = { Facility: 0, Location: 1, Clinician: 2 };
+      list.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || b.visits - a.visits || (b.last > a.last ? 1 : -1); });
+      return { ok: res.ok, list: list, byKey: byKey };
+    }
+
+    function renderCareTeam(team) {
+      var body = clear($("care-body"));
+      if (!team.ok) {
+        body.appendChild(el("p", { className: "error-text", text: "We couldn't load your care team right now. Your record may still list them, so please check with your clinic." }));
+        return;
+      }
+      if (!team.list.length) { body.appendChild(el("p", { className: "muted", text: "No clinics or clinicians are recorded on your visits." })); return; }
+      var ul = el("ul", { className: "list care-list" });
+      team.list.forEach(function (p) {
+        var meta = [p.detail, p.phone ? "Phone " + p.phone : ""].filter(Boolean).join(" · ");
+        var seen = (p.visits === 1 ? "1 visit" : p.visits + " visits") + (p.last ? " · last " + fmtDate(p.last) : "");
+        ul.appendChild(el("li", { className: "care-item" }, [
+          el("div", {}, [el("span", { className: "item-title", text: p.name }), meta ? el("span", { className: "sub", text: meta }) : null, el("span", { className: "sub", text: seen })]),
+          el("span", { className: "badge " + (p.kind === "Clinician" ? "badge-new" : "badge-neutral"), text: p.kind })
+        ]));
+      });
+      body.appendChild(ul);
+      body.appendChild(el("p", { className: "hint", text: "From the facilities and clinicians named on your visits. Contact details are as recorded and may be out of date." }));
     }
 
     // ------------------------------------------------------------------
