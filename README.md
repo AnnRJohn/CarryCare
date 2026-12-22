@@ -1,6 +1,6 @@
 # CarryCare
 
-A patient-facing SMART on FHIR app that lets patients check in at any clinic without a clipboard. The patient reviews their own record, fills in a digital check-in form once, and shows an expiring QR code (a SMART Health Link) that the clinic scans straight into its system. It runs as static files on GitHub Pages against the SMART Health IT R4 sandbox, which holds **synthetic patients only**.
+A patient-facing SMART on FHIR app that gives patients **one health summary, checked by them, ready to share**. CarryCare brings allergies, conditions, medications, vaccines and results together from the patient's record. The patient then reviews the list (still taking, stopped, taking differently, not allergic) and adds anything missing. They share the reconciled summary with a clinic as an expiring QR code (a SMART Health Link, as used by the CMS Kill the Clipboard initiative), or with family through a 7-day link. It runs as static files on GitHub Pages against the SMART Health IT R4 sandbox, which holds **synthetic patients only**.
 
 - **App:** https://annrjohn.github.io/CarryCare/
 - **Repository:** https://github.com/AnnRJohn/CarryCare
@@ -24,23 +24,25 @@ A patient-facing SMART on FHIR app that lets patients check in at any clinic wit
 
 Full walkthrough:
 
-1. Open the first URL above. The start page shows **Check in at any clinic without a clipboard**.
+1. Open the first URL above. The start page shows **One health summary, checked by you, ready to share**.
 2. Select **Try the demo patient: Mrs. Reyna Ziemann**. The page shows "Starting patient sign-in…" and redirects to the sandbox. Because the demo patient is set in the launch, the sandbox skips its patient login.
 3. On **Authorize App Launch**, review the requested permissions and select **Approve**.
 4. The browser returns to `index.html`. **Success:** the page shows **Health summary for Reyna Ziemann**, an allergy alert, **Recent results**, and a **Check-in pass** with **Create QR code**.
-5. Fill in a few fields in **My check-in details** (for example, **Reason for visit**) and select **Save check-in details**. A green "✓ Saved in this browser" message appears.
-6. Select **Check in now** in the top bar. The pass shows a QR code and **Expires in 14:59** counting down. Scan it with a phone: the SMART Health Link viewer opens and decrypts the shared summary.
-7. Select **Stop sharing now**. The pass says the QR code no longer works.
+5. In **Review my list**, mark one medication **Stopped** and one allergy **Not allergic**, add a medicine under **Add a medicine you take that isn't listed**, and select **Save my review**. The counter shows how many items are reviewed, and **Current medications** and the allergy alert now show your answers ("You stopped this", "[added by you]").
+6. Fill in a few fields in **My check-in details** (for example, **Reason for visit**) and select **Save check-in details**. A green "✓ Saved in this browser" message appears.
+7. Select **Check in now** in the top bar. The pass says "Your review of medications and allergies is included" and shows a QR code and **Expires in 14:59** counting down. Scan it with a phone: the SMART Health Link viewer opens and decrypts the shared summary.
+8. Select **Stop sharing now**. The pass says the QR code no longer works.
 
 To try other patients, use **Choose a patient to explore** on the start page (about 620 synthetic patients) or **Search all sandbox patients**. `health.html` confirms the site is being served. If sign-in shows an error, close the tab and start again from step 1.
 
 ## Requirement 1: Working app and clear purpose
 
-**Who it is for:** patients, and caregivers acting for them, who are checking in at a new clinic, urgent care or a specialist.
-**Problem:** at every new visit, patients are handed a clipboard and asked the same questions again (allergies, medications, conditions, insurance). People forget details under pressure, staff re-type the forms, and important information such as a severe allergy can be missed.
+**Who it is for:** patients, and caregivers acting for them, who need to give a clinic or a relative an accurate picture of their health: at a new clinic, urgent care, a specialist, or when family needs to step in.
+**Problem:** the record in a health system is often out of date. It still lists medicines the patient stopped years ago and misses ones they started elsewhere, so every new clinician has to reconcile the list again from memory and paper forms. People forget details under pressure, staff re-type the forms, and important information such as a severe allergy can be missed.
 **What the user can do:**
 
 - Review their record in one place: allergies at the top, active conditions, current medications, vaccines, and the latest result per test with **High**/**Low** labels and the previous value ("↑ Up from 131/84").
+- **Review my list:** mark each current medication **Still taking**, **Taking differently** (with how they take it now), **Stopped** or **Not sure**, and each allergy **Still allergic**, **Not allergic** or **Not sure**, and add medicines and allergies missing from the record. A counter shows progress ("3 of 7 reviewed"). The answers appear beside the record items and travel with what is shared, labelled as patient-reported.
 - Update **My personal details** (contact details, emergency contact, healthcare provider, preferred pharmacy), filled in from the record where it has them.
 - Fill in **My check-in details** instead of a paper intake form: reason for visit, symptoms, medicines not in the record, new allergies, insurance and questions for the doctor.
 - Choose what to share and create a **check-in pass**: a QR code that works for 15 minutes (front desk), 48 hours (online check-in, with a copy-link button) or 7 days, with **Stop sharing now**.
@@ -49,7 +51,7 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
 - Turn on **Caregiver mode** ("Managing this record for someone else?") as a parent, guardian or family member. The pass and the shared PDFs then say who shared it ("Shared by Ana Lopez (Daughter), caregiver").
 - **Share with family instead**: a 7-day link with allergies, medications, conditions and personal details, to send to a family member or caregiver.
 
-**Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign; newest-first results with flags, ranges and trends; current vs. past filtering; the two patient forms; the CMS Kill the Clipboard bundle with PDFs; expiring, revocable QR codes; a patient chooser; handling for deceased patients; What's new; and caregiver mode with family sharing.
+**Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign; newest-first results with flags, ranges and trends; current vs. past filtering; the two patient forms; the CMS Kill the Clipboard bundle with PDFs; expiring, revocable QR codes; a patient chooser; handling for deceased patients; What's new; caregiver mode with family sharing; and Review my list, which reconciles medications and allergies with the patient.
 
 ## Requirement 2: FHIR data retrieval and use
 
@@ -96,6 +98,7 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 - Resolved conditions and stopped medications are shown only in collapsible history lists.
 - **Deceased patients:** when `Patient.deceasedDateTime` or `deceasedBoolean` is set, the page shows a respectful notice with the date of death (or says it isn't recorded), "Died" and "Age at death" instead of a current age, relabels lists as "as last recorded", and turns off check-in and sharing.
 - Patient-entered details are labelled in the shared PDF as reported by the patient and "not verified against the official record".
+- **Review my list keeps the record and the patient's answers separate.** The record's items are never hidden or rewritten. A medicine the patient stopped still appears, marked "You stopped this" on screen and "[Patient: stopped]" in the PDF, and an allergy marked "Not allergic" stays in the allergy alert with the patient's answer beside it, so a safety-critical item is never silently dropped. The PDF opens with "Reviewed by the patient on [date]" and says these answers are not verified.
 - **Limitations shown to the user:** each search reads up to 3 pages of 100; the app does not check for drug interactions; data is shown as the sandbox recorded it.
 - **What's new:** the sandbox's records end around 2020, so "the last 12 months" of the calendar would be empty. CarryCare instead offers "since I last opened CarryCare" (stored per patient in this browser) or the latest 3 or 12 months **of the record**, and the note under the menu states the exact date range shown.
 - **Accessibility:** the typeface is Atkinson Hyperlegible (designed for low-vision readers). Semantic headings, a skip link, table captions with row and column headers, live regions for loading and errors, visible focus, 44 px touch targets, dark mode, reduced motion and a stacked phone layout.
@@ -106,9 +109,9 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 - **Secret protection:** the repository contains no passwords, tokens or client secrets. The app is a public client with no secret. The access token exists only in the browser tab's `sessionStorage` (managed by `fhirclient.js`), is never written to the repository, PDFs or shared files, and is cleared by **Sign out**. The SMART Health Link's 32-byte decryption key is generated in the browser and kept in the part of the link after `#`, which browsers do not send to servers.
 - **Recording:** the demo video uses synthetic sandbox patients only and does not show access tokens, the `code` in the sign-in redirect URL, or the full SMART Health Link (which contains its decryption key).
 - **Caregivers:** caregiver mode only labels what is shared; it does not prove the person is an authorised representative. A real app would verify proxy access through the patient portal. The caregiver's name is stored in this browser and removed on **Sign out**.
-- **Patient-entered data:** personal and check-in details are saved only in the browser's `localStorage`, sent only when the patient includes them in a QR code, and deleted on **Sign out**. The only thing kept after sign-out is the date CarryCare was last opened for each patient (no health data), so What's new can compare on the next visit.
+- **Patient-entered data:** personal and check-in details and the Review my list answers are saved only in the browser's `localStorage`, sent only when the patient includes them in a QR code, and deleted on **Sign out**. The only thing kept after sign-out is the date CarryCare was last opened for each patient (no health data), so What's new can compare on the next visit.
 - **Safe rendering:** every value from the FHIR server is added to the page with `textContent`, never `innerHTML`. No health data goes in URLs or the browser console.
-- **Limitations:** read-only (no create, update or delete), so personal-detail updates don't change the official record; sandbox and synthetic data only; no identity verification (a real Kill the Clipboard app verifies identity at IAL2/AAL2); the SMART Health Link uses the public demonstration server `api.vaxx.link`, which supports the manifest flow but not the `U` flag.
+- **Limitations:** read-only (no create, update or delete), so personal-detail updates and Review my list answers don't change the official record (they travel with the shared summary instead); the review covers medications and allergies, not conditions; sandbox and synthetic data only; no identity verification (a real Kill the Clipboard app verifies identity at IAL2/AAL2); the SMART Health Link uses the public demonstration server `api.vaxx.link`, which supports the manifest flow but not the `U` flag.
 - **AI assistance:** parts of this app and README were written with an AI assistant (Claude) and reviewed by the author. `prompts/` holds the prompt used for an earlier version.
 
 ## Requirement 6: "Kill the Clipboard" feature
@@ -117,7 +120,7 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 
 **How patients share their information:** the patient chooses which sections to share and how long the link lasts, then shows the QR code at the front desk or copies the link into a clinic's online check-in. The QR code is a SMART Health Link: an encrypted pointer, not the data itself. The clinic scans it, downloads the encrypted file, and gets the record as structured FHIR plus readable PDFs. The patient can stop sharing at any time.
 
-**How it reduces repeated data entry:** the patient types their reason for visit, insurance, emergency contact, unlisted medicines and new allergies **once**, in the app, instead of on a paper form at every clinic. Allergies, conditions, medications, vaccines and results come straight from the record, so nobody re-types them. The clinic receives them as FHIR that its EHR can import, so front-desk staff don't re-key a paper form either.
+**How it reduces repeated data entry:** the patient types their reason for visit, insurance and emergency contact **once**, in the app, instead of on a paper form at every clinic. With **Review my list** they also reconcile their medications and allergies once (still taking, stopped, taking differently, not allergic, plus anything missing), so the clinic receives a list the patient has already checked instead of asking them to go through it again. Allergies, conditions, medications, vaccines and results come straight from the record, so nobody re-types them. The clinic receives them as FHIR that its EHR can import, so front-desk staff don't re-key a paper form either.
 
 **IPS and the CMS spec:** the starter app shared an International Patient Summary (IPS) document. CarryCare now shares the CMS `PatientSharedBundle`, because the Kill the Clipboard spec defines a `collection` Bundle of US Core resources with PDF copies rather than an IPS `document` Bundle. The sections it carries match the IPS sections: allergies, medications, problems, immunizations and results.
 
@@ -128,6 +131,7 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 | Encrypted JWE (`alg: dir`, `enc: A256GCM`, `cty: application/fhir+json`) | Encrypted in the browser with `jose`, using a fresh 32-byte key. |
 | `PatientSharedBundle`: Bundle `type: collection` with one Patient and the shared content | Built by `buildSharedBundle()` from the sections the patient ticks. |
 | US Core Condition, MedicationRequest, AllergyIntolerance, Immunization | Included as read from the record, plus Observations (latest per test). |
+| Patient-asserted data | The Review my list answers are added as patient-reported resources tagged `PATAST`: a `MedicationStatement` for each reviewed medicine (`active`, `stopped` or `unknown`, with `informationSource` = the Patient, a note, and `derivedFrom` pointing at the record's `MedicationRequest` in the same bundle) and for each medicine the patient added; an `AllergyIntolerance` with `verificationStatus: refuted` for an allergy marked "Not allergic", and `unconfirmed` for each allergy the patient added. Built by `reviewResources()`. |
 | `PatientSharedDocumentReference` with a FHIR-rendered PDF (LOINC `60591-5`) | `buildSummaryPdf()` creates a readable PDF of every shared section. |
 | Patient Story PDF (LOINC `51855-5`) | `buildPatientNotePdf()` adds the personal and check-in details when the patient includes them. |
 | Category `patient-shared`, `PATAST` security tag, subject and author = the Patient | Set in `sharedDocument()`. |
@@ -139,7 +143,7 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Start page, redirect target and the whole app: summary, What's new, caregiver mode, forms, PDFs, check-in pass, sharing. |
+| `index.html` | Start page, redirect target and the whole app: summary, What's new, Review my list, caregiver mode, forms, PDFs, check-in pass, sharing. |
 | `launch.html` | Starts patient standalone sign-in with `FHIR.oauth2.authorize()`; supports `?demo=1`, `?patient={id}` and `?picker=1`. |
 | `demo-patients.js` | The demo patient list on the start page. Edit it to change, add or reorder demo patients. |
 | `health.html` | Static hosting check. |
