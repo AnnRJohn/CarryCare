@@ -862,6 +862,17 @@
   (function () {
     "use strict";
 
+    // CODE MAP: search for "STEP 1." and so on. The steps are in running order.
+    //   STEP 1. Finish the sign-in         FHIR.oauth2.ready(), start()
+    //   STEP 2. Load the FHIR data         loadSummary()
+    //   STEP 3. Run a search safely        searchAll(), searchEncounters()
+    //   STEP 4. FHIR into plain words      prepareConditions() ... obsFlag()
+    //   STEP 5. Show it, missing data      showSummary(), renderAllergyAlert(), sectionMessage()
+    //   STEP 6. Review my list             reviewResources()
+    //   STEP 7. Share with a QR code       createHealthLink(), publishSummary(), buildSharedBundle()
+    //   STEP 8. Consent and sign out       consentResources(), withdrawTrusted()
+    // The sign-in itself starts in launch.html.
+
     var APP_NAME = "CarryCare";
     var MAX_PAGES = 3;            // follow up to 3 pages of search results
     var RESULTS_SHOWN = 12;       // rows shown before "Show all"
@@ -871,6 +882,580 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var app = { client: null, patient: null, data: null, sessionExpired: false, sharing: false };
+
+    // ====================================================================
+    // STEP 1. Finish the sign-in and get the patient
+    // Shows: Requirement 3, SMART workflow (launch.html starts it)
+    // launch.html sent the browser to the sandbox to sign in and approve. The
+    // sandbox sends it back to this page with a one-time code.
+    // ====================================================================
+
+    // ready() checks the state value, swaps the code (plus the PKCE verifier) for
+    // an access token, and hands start() a client that sends it with every request.
+    FHIR.oauth2.ready().then(start, function (error) {
+      initChooser();
+      if (cameBackFromAuth) {
+        $("signed-out").hidden = false;
+        showError("Sign-in did not finish. " + plainError(error) + " Please try signing in again.");
+      }
+      // Otherwise nobody is signed in yet: the signed-out view stays visible.
+    });
+
+    // Runs once sign-in is complete: Patient first, then the summary.
+    async function start(client) {
+      app.client = client;
+      $("signed-out").hidden = true;
+      setStatus("Loading your health record…");
+
+      // The patient id comes from the sign-in, so the app only ever asks for this patient.
+      var pid = client.patient.id;
+      if (!pid) { showError("No patient was selected during sign-in. Please sign in again and choose a patient."); return; }
+
+      try {
+        // GET Patient/{id}
+        app.patient = await client.patient.read();
+      } catch (error) {
+        if (isAuthError(error)) showSessionEnded();
+        else showError("We couldn't load your patient details. " + plainError(error));
+        return;
+      }
+
+      app.deceased = deceasedInfo(app.patient);
+      renderIdentity(app.patient);
+      applyDeceasedMode(app.patient);
+      $("record").hidden = false;
+      $("signed-in-actions").hidden = false;
+
+      await loadSummary(pid);   // STEP 2
+      showSummary(pid);         // STEP 5
+    }
+
+    // ====================================================================
+    // STEP 2. Load the FHIR data
+    // Shows: Requirement 2, FHIR resources and how they relate
+    // Reads only, from the SMART Health IT R4 sandbox.
+    // ====================================================================
+
+    // Six searches run at the same time. Every one has patient={id}, so the server
+    // returns this patient's records only: each resource points back to the Patient
+    // through its subject or patient reference.
+    async function loadSummary(pid) {
+      var found = await Promise.all([
+        // Problems
+        searchAll("Condition", "Condition?patient=" + enc(pid) + "&_count=100"),
+        // Allergies
+        searchAll("AllergyIntolerance", "AllergyIntolerance?patient=" + enc(pid) + "&_count=100"),
+        // Medications; resolveReferences also fetches a Medication stored separately
+        searchAll("MedicationRequest", "MedicationRequest?patient=" + enc(pid) + "&_count=100", { resolveReferences: ["medicationReference"] }),
+        // Vaccines
+        searchAll("Immunization", "Immunization?patient=" + enc(pid) + "&_count=100"),
+        // Lab results and vital signs, newest first
+        searchAll("Observation", "Observation?patient=" + enc(pid) + "&category=laboratory,vital-signs&_sort=-date&_count=100"),
+        // Visits; _include returns the clinic, clinician and place in the same reply
+        searchEncounters("Encounter?patient=" + enc(pid) + "&_sort=-date&_count=100" +
+          "&_include=Encounter:service-provider&_include=Encounter:participant&_include=Encounter:location")
+      ]);
+      // Keep the original FHIR resources: these are what gets shared in STEP 7.
+      app.raw = { conditions: found[0].items, medications: found[2].items, immunizations: found[3].items, observations: found[4].items };
+      app.prescribers = await loadPrescribers(found[2].items, found[5].included || []);
+      app.visit = prepareLastVisit(found[5]);
+      app.care = prepareCareTeam(found[5]);
+
+      // Tidy each list for display (STEP 4).
+      app.data = {
+        conditions: prepareConditions(found[0]),
+        allergies: prepareAllergies(found[1]),
+        medications: prepareMedications(found[2]),
+        immunizations: prepareImmunizations(found[3]),
+        results: prepareResults(found[4])
+      };
+    }
+
+    // ====================================================================
+    // STEP 3. Run a search safely
+    // Shows: Requirement 2, and Requirement 4, a failed search is not "none"
+    // Used by every search in STEP 2.
+    // ====================================================================
+
+    // Runs one FHIR search, following up to MAX_PAGES pages, and returns
+    // { ok, items }. A failed search returns ok: false, so the page can say
+    // "couldn't load" instead of wrongly saying "none recorded".
+    function searchAll(type, url, extra) {
+      var options = Object.assign({ pageLimit: MAX_PAGES, flat: true }, extra || {});
+      return app.client.request(url, options)
+        .then(function (items) {
+          var list = (Array.isArray(items) ? items : []).filter(function (r) { return r && r.resourceType === type; });
+          return { ok: true, items: list };
+        })
+        .catch(function (error) {
+          if (isAuthError(error)) app.sessionExpired = true;
+          console.warn(type + " search failed");   // no patient details in the console
+          return { ok: false, items: [], error: error };
+        });
+    }
+
+    // The same for Encounter, but it also keeps the resources pulled in by
+    // _include (Organization, Practitioner, Location) next to the visits.
+    function searchEncounters(url) {
+      return app.client.request(url, { pageLimit: MAX_PAGES, flat: true })
+        .then(function (items) {
+          var all = Array.isArray(items) ? items : [];
+          return { ok: true, items: all.filter(function (r) { return r && r.resourceType === "Encounter"; }),
+                   included: all.filter(function (r) { return r && r.resourceType !== "Encounter"; }) };
+        })
+        .catch(function (error) {
+          if (isAuthError(error)) app.sessionExpired = true;
+          console.warn("Encounter search failed");
+          return { ok: false, items: [], included: [], error: error };
+        });
+    }
+
+    // ====================================================================
+    // STEP 4. Turn FHIR resources into plain information
+    // Shows: Requirement 4, accurate information
+    // Leaves out records marked as errors, separates current from past, and
+    // labels a result High or Low only when the record itself says so.
+    // ====================================================================
+
+    var SKIP_VERIFICATION = ["entered-in-error", "refuted"];
+
+    // Reads Condition.clinicalStatus and verificationStatus. Active, recurrence
+    // and relapse count as current. Social "findings" go in their own group.
+    function prepareConditions(res) {
+      var usable = res.items.filter(function (c) { return SKIP_VERIFICATION.indexOf(firstCode(c.verificationStatus)) < 0; });
+      var dateOf = function (c) { return c.onsetDateTime || (c.onsetPeriod && c.onsetPeriod.start) || c.recordedDate; };
+      usable.sort(byNewest(dateOf));
+      var current = [], findings = [], past = [];
+      usable.forEach(function (c) {
+        var status = firstCode(c.clinicalStatus);
+        var isCurrent = !status || ["active", "recurrence", "relapse"].indexOf(status) >= 0;
+        var raw = c.code && (c.code.text || (c.code.coding && c.code.coding[0] && c.code.coding[0].display)) || "";
+        var item = { name: codeText(c.code) || "Unnamed condition", date: dateOf(c), abatement: c.abatementDateTime, resource: c };
+        if (!isCurrent) past.push(item);
+        else if (/\((finding|situation)\)\s*$/i.test(raw)) findings.push(item);
+        else current.push(item);
+      });
+      return { ok: res.ok, current: dedupe(current), findings: dedupe(findings), past: dedupe(past) };
+    }
+
+    // Reads AllergyIntolerance.code, reaction[0].manifestation and criticality.
+    // Inactive or resolved allergies are left out of the alert.
+    function prepareAllergies(res) {
+      var current = res.items.filter(function (a) {
+        if (SKIP_VERIFICATION.indexOf(firstCode(a.verificationStatus)) >= 0) return false;
+        var status = firstCode(a.clinicalStatus);
+        return !status || status === "active";
+      }).map(function (a) {
+        var reaction = a.reaction && a.reaction[0] && a.reaction[0].manifestation && a.reaction[0].manifestation[0];
+        return { name: codeText(a.code) || "Unnamed allergy", reaction: codeText(reaction), high: a.criticality === "high", resource: a };
+      });
+      return { ok: res.ok, current: dedupe(current) };
+    }
+
+    // Reads MedicationRequest.status, the medication name (resolving
+    // medicationReference when needed) and dosageInstruction.
+    function prepareMedications(res) {
+      var usable = res.items.filter(function (m) { return m.status !== "entered-in-error"; });
+      usable.sort(byNewest(function (m) { return m.authoredOn; }));
+      var current = [], past = [];
+      usable.forEach(function (m) {
+        var item = { name: medicationName(m), dose: doseText(m), status: m.status, date: m.authoredOn,
+          prescriber: prescriberName(m.requester), rxnorm: rxnormCode(m), resource: m };
+        (m.status === "active" || m.status === "on-hold" ? current : past).push(item);
+      });
+      return { ok: res.ok, current: dedupe(current), past: dedupe(past) };
+    }
+
+    // Reads Immunization.vaccineCode and occurrenceDateTime; newest first.
+    function prepareImmunizations(res) {
+      var list = res.items.filter(function (i) { return i.status !== "entered-in-error" && i.status !== "not-done"; })
+        .sort(byNewest(function (i) { return i.occurrenceDateTime || i.recorded; }))
+        .map(function (i) { return { name: codeText(i.vaccineCode) || "Unnamed vaccine", date: i.occurrenceDateTime || i.recorded, resource: i }; });
+      return { ok: res.ok, items: list };
+    }
+
+    // Reads Observation.code, value[x], component (for blood pressure),
+    // interpretation, referenceRange, status and effective date.
+    // Groups readings by test, keeps the latest and the one before it.
+    function prepareResults(res) {
+      var usable = res.items.filter(function (o) { return ["entered-in-error", "cancelled"].indexOf(o.status) < 0; });
+      usable.sort(byNewest(obsDate));
+      var groups = {}, order = [];
+      usable.forEach(function (o) {
+        var c = o.code && o.code.coding && o.code.coding[0];
+        var key = c ? (c.system || "") + "|" + c.code : (o.code && o.code.text) || "unknown";
+        if (!groups[key]) { groups[key] = []; order.push(key); }
+        groups[key].push(o);
+      });
+      var rows = order.map(function (key) {
+        var list = groups[key];
+        var latest = list[0], previous = list[1] || null;
+        var value = obsValue(latest);
+        var prevValue = previous ? obsValue(previous) : null;
+        var official = codeText(latest.code) || "Unnamed test";
+        var friendly = friendlyTestName(latest.code);
+        return {
+          name: friendly || official,
+          officialName: friendly && friendly.toLowerCase() !== official.toLowerCase() ? official : "",
+          value: value,
+          flag: obsFlag(latest),
+          range: obsRange(latest),
+          date: obsDate(latest),
+          preliminary: latest.status === "preliminary",
+          trend: trendText(value, prevValue),
+          previousDate: previous ? obsDate(previous) : null,
+          resource: latest
+        };
+      });
+      rows.sort(function (a, b) { return (b.flag ? 1 : 0) - (a.flag ? 1 : 0) || timeOf(b.date) - timeOf(a.date); });
+      return { ok: res.ok, rows: rows };
+    }
+
+    // High/Low only when the record says so (interpretation) or gives a
+    // reference range. No thresholds are invented.
+    function obsFlag(o) {
+      var code = o.interpretation && o.interpretation[0] && firstCode(o.interpretation[0]);
+      if (["H", "HH", "HU", ">"].indexOf(code) >= 0) return { label: "High", kind: "high" };
+      if (["L", "LL", "LU", "<"].indexOf(code) >= 0) return { label: "Low", kind: "low" };
+      if (["A", "AA"].indexOf(code) >= 0) return { label: "Abnormal", kind: "high" };
+      var v = o.valueQuantity && o.valueQuantity.value, r = o.referenceRange && o.referenceRange[0];
+      if (typeof v === "number" && r) {
+        if (r.high && typeof r.high.value === "number" && v > r.high.value) return { label: "High", kind: "high" };
+        if (r.low && typeof r.low.value === "number" && v < r.low.value) return { label: "Low", kind: "low" };
+      }
+      return null;
+    }
+
+    // ====================================================================
+    // STEP 5. Show the summary and be honest about missing data
+    // Shows: Requirement 4, missing data
+    // Three different messages: couldn't load, none recorded, and the real list.
+    // ====================================================================
+
+    // Fills in each section of the page. Allergies come first, at the top.
+    function showSummary(pid) {
+      renderAllergyAlert(app.data.allergies);
+      renderTiles(app.data);
+      renderResults(app.data.results);
+      renderConditions(app.data.conditions);
+      renderMedications(app.data.medications);
+      renderImmunizations(app.data.immunizations);
+      renderLastVisit(app.visit);
+      renderCareTeam(app.care);
+      setupWhatsNew(pid);
+
+      // What the patient adds: forms, review and people they trust.
+      app.caregiver = loadCaregiver();
+      applyCaregiver();
+      setupForm("details", pid, recordDetails(app.patient));
+      setupForm("intake", pid);
+      setupReview();
+      setupTrusted();
+      renderAllergyAlert(app.data.allergies);
+      renderMedications(app.data.medications);
+      renderCardContact();
+      updateJumpLinks();
+
+      setStatus("Your health summary is ready.");
+      $("status").classList.add("done");
+      if (app.sessionExpired) showSessionEnded();
+    }
+
+    // Allergy banner: words and an icon-free text label, so meaning never depends on colour.
+    function renderAllergyAlert(allergies) {
+      var box = clear($("allergy-alert"));
+      if (!allergies.ok) {
+        box.className = "alert alert-warn";
+        box.appendChild(el("strong", { text: "Allergies couldn't be loaded. " }));
+        box.appendChild(document.createTextNode("Please confirm your allergies with your doctor."));
+        return;
+      }
+      var added = (app.review && app.review.addedAllergies) || [];
+      if (!allergies.current.length && !added.length) {
+        box.className = "alert alert-neutral";
+        box.appendChild(el("strong", { text: "Allergies: " }));
+        box.appendChild(document.createTextNode("No known allergies recorded. This doesn't mean you have none, so check with your clinic."));
+        return;
+      }
+      box.className = "alert alert-danger";
+      box.appendChild(el("strong", { text: "Allergies (" + (allergies.current.length + added.length) + "): " }));
+      allergies.current.forEach(function (a, i) {
+        if (i) box.appendChild(document.createTextNode(" · "));
+        var detail = a.reaction ? " (" + a.reaction + ")" : "";
+        box.appendChild(el("span", { text: a.name + detail + (a.high ? " – high risk" : "") }));
+        var answer = app.review && app.review.allergies[itemId(a)];
+        if (answer) box.appendChild(el("span", { className: "allergy-you", text: " [" + ALLERGY_NOTES[answer.status] + "]" }));
+      });
+      added.forEach(function (t, i) {
+        if (i || allergies.current.length) box.appendChild(document.createTextNode(" · "));
+        box.appendChild(el("span", { text: t }));
+        box.appendChild(el("span", { className: "allergy-you", text: " [added by you]" }));
+      });
+    }
+
+    function sectionMessage(body, ok, emptyText, label) {
+      clear(body);
+      if (!ok) {
+        body.appendChild(el("p", { className: "error-text", text: "We couldn't load your " + label + " right now. Your record may still contain them, so please check with your clinic." }));
+        return true;
+      }
+      if (emptyText) { body.appendChild(el("p", { className: "muted", text: emptyText })); return true; }
+      return false;
+    }
+
+    // ====================================================================
+    // STEP 6. Review my list: the patient checks the record
+    // Shows: Requirement 1, the main feature
+    // The clinic's entries are never changed. The patient's answers become separate
+    // resources tagged PATAST (patient asserted) that point back to the original.
+    // ====================================================================
+
+    var PATAST = { security: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue", code: "PATAST", display: "patient asserted" }] };
+
+    // Patient-reported FHIR resources for the shared bundle. They point at the
+    // record's own entries so a clinic system can match them up.
+    function reviewResources(key, urlFor) {
+      var r = app.review, out = [], when = r.updated || new Date().toISOString(), patient = { reference: "Patient/" + app.patient.id };
+      var who = app.caregiver ? "caregiver " + caregiverText() : "the patient";
+      if (key === "medications") {
+        app.data.medications.current.forEach(function (m) {
+          var a = r.meds[itemId(m)];
+          if (!a) return;
+          var concept = m.resource.medicationCodeableConcept || (m.resource.medicationReference && m.resource.medicationReference.code) || { text: m.name };
+          var res = { resourceType: "MedicationStatement", meta: PATAST,
+            status: { taking: "active", changed: "active", stopped: "stopped", unsure: "unknown" }[a.status],
+            medicationCodeableConcept: JSON.parse(JSON.stringify(concept)), subject: patient, dateAsserted: when, informationSource: patient,
+            note: [{ text: "Reviewed by " + who + " in " + APP_NAME + ": " + MED_CHOICES.filter(function (c) { return c[0] === a.status; })[0][1].toLowerCase() + (a.status === "changed" && a.note ? ". Takes it now: " + a.note : "") + "." }] };
+          if (urlFor(m.resource)) res.derivedFrom = [{ reference: urlFor(m.resource) }];
+          out.push(res);
+        });
+        r.addedMeds.forEach(function (text) {
+          out.push({ resourceType: "MedicationStatement", meta: PATAST, status: "active", medicationCodeableConcept: { text: text },
+            subject: patient, dateAsserted: when, informationSource: patient, note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record. Patient-reported: please verify before adding to the record." }] });
+        });
+      }
+      if (key === "allergies") {
+        app.data.allergies.current.forEach(function (al) {
+          var a = r.allergies[itemId(al)];
+          if (!a || a.status !== "refuted") return;
+          out.push({ resourceType: "AllergyIntolerance", meta: PATAST,
+            clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "inactive" }] },
+            verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "refuted" }] },
+            code: JSON.parse(JSON.stringify(al.resource.code || { text: al.name })), patient: patient, recordedDate: when, asserter: patient,
+            note: [{ text: "Reported by " + who + " in " + APP_NAME + " as not allergic. Please confirm before acting on this." }] });
+        });
+        r.addedAllergies.forEach(function (text) {
+          out.push({ resourceType: "AllergyIntolerance", meta: PATAST,
+            clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "active" }] },
+            verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "unconfirmed" }] },
+            code: { text: text }, patient: patient, recordedDate: when, asserter: patient,
+            note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record. Patient-reported: please verify before adding to the record." }] });
+        });
+      }
+      return out;
+    }
+
+    // ====================================================================
+    // STEP 7. Share with an expiring QR code
+    // Shows: Requirement 6, Kill the Clipboard
+    // build the bundle > encrypt it here > upload it > put its address and key in a QR code
+    // ====================================================================
+
+    // Encrypts the chosen sections, hosts them on the public SHL demo server with
+    // a required expiry, then shows the QR code, a countdown and a stop button.
+    async function createHealthLink() {
+      var errorBox = $("share-error"), status = $("share-status");
+      errorBox.textContent = "";
+      var chosen = chosenSections();
+      if (!chosen.length) { errorBox.textContent = "Choose at least one thing to share."; return; }
+      var onlyForms = chosen.every(function (k) { return k === "intake" || k === "details"; });
+      if (onlyForms && !chosen.some(function (k) { return formHasContent(k, readForm(k)); })) {
+        errorBox.textContent = "The forms you chose are empty. Fill them in above, or choose part of your record to share.";
+        return;
+      }
+      if (app.sharing) return;
+      app.sharing = true;
+      $("share-btn").setAttribute("aria-busy", "true");
+
+      try {
+        status.textContent = "Preparing your summary…";
+        var seconds = parseInt($("share-expiry").value, 10);
+        var made = await publishSummary(chosen, seconds, "Health summary from " + APP_NAME, function (t) { status.textContent = t; });
+
+        if (app.activeLink) revokeLink(app.activeLink, true);   // only one active QR at a time
+        app.activeLink = { id: made.id, token: made.token, exp: made.exp };
+        showShareResult(made.link, chosen, made.noteIncluded, made.exp);
+        status.textContent = "Your QR code is ready.";
+      } catch (error) {
+        status.textContent = "";
+        errorBox.textContent = plainError(error);
+      } finally {
+        app.sharing = false;
+        $("share-btn").removeAttribute("aria-busy");
+      }
+    }
+
+    // Builds the bundle for the chosen sections, encrypts it, hosts it on the
+    // SMART Health Link server and returns { link, id, token, exp, noteIncluded }.
+    // Used by the check-in pass and by People I trust.
+    async function publishSummary(chosen, seconds, label, progress, extra) {
+      // 1. Build the bundle: the chosen FHIR resources plus a readable PDF.
+      var built = buildSharedBundle(chosen, extra);
+
+      // 2. Encrypt it in this browser with a new random key.
+      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+      var token = await new jose.CompactEncrypt(new TextEncoder().encode(built.json))
+        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
+        .encrypt(keyBytes);
+
+      // 3. Upload only the encrypted file, with an expiry time.
+      var exp = Math.floor(Date.now() / 1000) + seconds;
+      if (progress) progress("Hosting the encrypted file…");
+      var created = await fetch(SHL_API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ exp: exp }) });
+      if (!created.ok) throw new Error("The demo sharing server could not create a link (" + created.status + "). Please try again later.");
+      var shl = await created.json();
+      var uploaded = await fetch(SHL_API + "/" + enc(shl.id) + "/file", {
+        method: "POST",
+        headers: { "content-type": "application/fhir+json", authorization: "Bearer " + shl.managementToken },
+        body: token
+      });
+      if (!uploaded.ok) throw new Error("The demo sharing server could not store your summary (" + uploaded.status + ").");
+
+      // 4. The link holds the file address and the key. The key is after the "#",
+      //    so it is never sent to a server.
+      // No passcode, as the Kill the Clipboard spec requires. The spec asks for the
+      // "U" (direct file) flag; this public demo server supports only the standard
+      // manifest flow, which the CMS reference scanner also reads.
+      var payload = { url: SHL_API + "/" + shl.id, key: base64url(keyBytes), exp: exp, label: label.slice(0, 80) };
+      var viewerLink = SHL_VIEWER + "shlink:/" + base64url(JSON.stringify(payload));
+      return { link: viewerLink, id: shl.id, token: shl.managementToken, exp: exp, noteIncluded: built.noteIncluded };
+    }
+
+    // Builds the CMS PatientSharedBundle: a "collection" Bundle with the Patient,
+    // the chosen US Core resources from the record, a readable PDF of them, and
+    // (if chosen and filled in) the patient's check-in note as a second PDF.
+    function buildSharedBundle(chosen, extra) {
+      var patientUrl = "urn:uuid:" + uuid();
+      var entries = [{ fullUrl: patientUrl, resource: JSON.parse(JSON.stringify(app.patient)) }];
+      var dataKeys = chosen.filter(function (k) { return k !== "intake" && k !== "details"; });
+      var urlOf = new Map();   // record resource -> its fullUrl in this bundle
+      var urlFor = function (resource) { return urlOf.get(resource) || ""; };
+      dataKeys.forEach(function (key) {
+        resourcesFor(key).forEach(function (resource) {
+          var copy = JSON.parse(JSON.stringify(resource));
+          // fhirclient put the full Medication inside medicationReference; turn it back into a code.
+          if (copy.medicationReference && copy.medicationReference.resourceType === "Medication") {
+            copy.medicationCodeableConcept = copy.medicationReference.code || { text: medicationName(resource) };
+            delete copy.medicationReference;
+          }
+          var fullUrl = "urn:uuid:" + uuid();
+          urlOf.set(resource, fullUrl);
+          entries.push({ fullUrl: fullUrl, resource: copy });
+        });
+        // The patient's review of this section, as patient-reported resources.
+        if (!app.deceased && app.review) reviewResources(key, urlFor).forEach(function (res) { entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: res }); });
+      });
+      if (dataKeys.length) {
+        entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "60591-5", "Patient summary Document",
+          "Health summary from " + APP_NAME + (app.caregiver ? ", shared by caregiver " + caregiverText() : ""), pdfBase64(buildSummaryPdf(dataKeys))) });
+      }
+      // Patient-written forms go in one Patient Note PDF.
+      var parts = {}, noteIncluded = [];
+      ["details", "intake"].forEach(function (name) {
+        var values = readForm(name);
+        if (chosen.indexOf(name) >= 0 && formHasContent(name, values)) { parts[name] = values; noteIncluded.push(name); }
+      });
+      if (noteIncluded.length) {
+        entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "51855-5", "Patient Note",
+          app.caregiver ? "Details reported by caregiver " + caregiverText() : "Details reported by the patient", pdfBase64(buildPatientNotePdf(parts))) });
+      }
+      if (extra) extra(patientUrl).forEach(function (e) { entries.push(e); });
+      var json = JSON.stringify({ resourceType: "Bundle", type: "collection", timestamp: new Date().toISOString(), entry: entries });
+      // Point references to the patient at the Patient entry inside this bundle.
+      return { json: json.split('"Patient/' + app.patient.id + '"').join('"' + patientUrl + '"'), noteIncluded: noteIncluded };
+    }
+
+    // Deactivates a link on the demo server (DELETE with its management token),
+    // so the QR code stops working straight away.
+    function revokeLink(link, quiet) {
+      return fetch(SHL_API + "/" + enc(link.id), { method: "DELETE", headers: { authorization: "Bearer " + link.token }, keepalive: true })
+        .then(function (res) { if (!res.ok && !quiet) throw new Error("status " + res.status); })
+        .catch(function (error) { if (!quiet) throw error; });
+    }
+
+    // ====================================================================
+    // STEP 8. People I trust, and signing out
+    // Shows: Requirement 5, responsible development
+    // Consent is express, limited to chosen sections, time-limited and withdrawable.
+    // Signing out clears the access token and what the patient typed.
+    // ====================================================================
+
+    var CONSENT_CLASS = { allergies: "AllergyIntolerance", medications: "MedicationRequest", conditions: "Condition",
+                          immunizations: "Immunization", results: "Observation", details: "DocumentReference" };
+
+    // The person and the patient's consent, as FHIR, added to that person's
+    // shared bundle (not written to the record). Marked patient-asserted.
+    function consentResources(person) {
+      return function (patientUrl) {
+        var rpUrl = "urn:uuid:" + uuid();
+        var related = { resourceType: "RelatedPerson", meta: PATAST, active: true, patient: { reference: patientUrl },
+          name: [{ text: person.name }],
+          relationship: [{ text: ROLES[person.role].label }].concat(person.relationship ? [{ text: person.relationship }] : []) };
+        var consent = { resourceType: "Consent", meta: PATAST, status: "active",
+          scope: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/consentscope", code: "patient-privacy", display: "Privacy Consent" }] },
+          category: [{ coding: [{ system: "http://loinc.org", code: "59284-0", display: "Patient Consent" }] }],
+          patient: { reference: patientUrl }, dateTime: person.grantedAt, performer: [{ reference: patientUrl }],
+          policyRule: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ActCode", code: "OPTIN", display: "opt-in" }],
+            text: "Express consent given by " + (app.caregiver ? "caregiver " + caregiverText() : "the patient") + " in " + APP_NAME + ". It can be withdrawn at any time." },
+          provision: { type: "permit", period: { start: person.grantedAt, end: new Date(person.exp * 1000).toISOString() },
+            actor: [{ role: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ParticipationType", code: "IRCP", display: "information recipient" }] }, reference: { reference: rpUrl } }],
+            action: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/consentaction", code: "access", display: "Access" }] }],
+            "class": person.sections.map(function (k) { return { system: "http://hl7.org/fhir/resource-types", code: CONSENT_CLASS[k] }; }) } };
+        return [{ fullUrl: rpUrl, resource: related }, { fullUrl: "urn:uuid:" + uuid(), resource: consent }];
+      };
+    }
+
+    function withdrawTrusted(p, btn) {
+      if (!confirm("Withdraw " + p.name + "'s access? Their link will stop working straight away.")) return;
+      btn.disabled = true;
+      $("trusted-error").textContent = "";
+      revokeLink({ id: p.linkId, token: p.token }, false).then(function () {
+        p.withdrawnAt = new Date().toISOString();
+        delete p.token;
+        trustedLog("Withdrew access for " + p.name + " (" + ROLES[p.role].label + ")");
+        saveTrusted(); renderTrusted();
+        setStatus("Access withdrawn for " + p.name + ".");
+      }, function () {
+        btn.disabled = false;
+        $("trusted-error").textContent = "Couldn't reach the sharing server to withdraw " + p.name + "'s access. Try again. Otherwise the link stops working when access ends.";
+      });
+    }
+
+    // Sign out: stop any active QR link, forget the SMART session and the saved
+    // check-in details, then go back to the start page.
+    $("sign-out").addEventListener("click", function (event) {
+      event.preventDefault();
+      if (app.activeLink) revokeLink(app.activeLink, true);
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      try {
+        if (app.client && app.client.patient.id) {
+          localStorage.removeItem(formKey("intake", app.client.patient.id));
+          localStorage.removeItem(formKey("details", app.client.patient.id));
+          localStorage.removeItem("carrycare-caregiver-" + app.client.patient.id);
+          localStorage.removeItem("carrycare-review-" + app.client.patient.id);
+          localStorage.removeItem("carrycare-questions-" + app.client.patient.id);   // older versions
+        }
+      } catch (e) { /* storage unavailable */ }
+      sessionStorage.clear();
+      setTimeout(function () { location.href = "./"; }, app.activeLink ? 300 : 0);
+    });
+
+    // ####################################################################
+    // SUPPORTING CODE. The eight steps above are the whole flow. Everything
+    // below is detail they call on: formatting, drawing each section, forms,
+    // PDFs, display settings and buttons.
+    // ####################################################################
 
     // ------------------------------------------------------------------
     // Small helpers. Every value from the FHIR server goes on the page with
@@ -892,7 +1477,6 @@
     }
 
     function clear(node) { node.textContent = ""; return node; }
-
 
     function enc(value) { return encodeURIComponent(value); }
     function firstCode(cc) { return cc && cc.coding && cc.coding[0] ? cc.coding[0].code : ""; }
@@ -1091,90 +1675,6 @@
     }
 
     // ------------------------------------------------------------------
-    // Start-up: finish the SMART sign-in, then load the record.
-    // ------------------------------------------------------------------
-    FHIR.oauth2.ready().then(start, function (error) {
-      initChooser();
-      if (cameBackFromAuth) {
-        $("signed-out").hidden = false;
-        showError("Sign-in did not finish. " + plainError(error) + " Please try signing in again.");
-      }
-      // Otherwise nobody is signed in yet: the signed-out view stays visible.
-    });
-
-    // Requests: Patient (read), then Condition, AllergyIntolerance, MedicationRequest,
-    // Immunization and Observation searches for the signed-in patient only.
-    // The student should see the identity card first, then every section fill in.
-    async function start(client) {
-      app.client = client;
-      $("signed-out").hidden = true;
-      setStatus("Loading your health record…");
-
-      var pid = client.patient.id;
-      if (!pid) { showError("No patient was selected during sign-in. Please sign in again and choose a patient."); return; }
-
-      try {
-        app.patient = await client.patient.read();
-      } catch (error) {
-        if (isAuthError(error)) showSessionEnded();
-        else showError("We couldn't load your patient details. " + plainError(error));
-        return;
-      }
-
-      app.deceased = deceasedInfo(app.patient);
-      renderIdentity(app.patient);
-      applyDeceasedMode(app.patient);
-      $("record").hidden = false;
-      $("signed-in-actions").hidden = false;
-
-      var found = await Promise.all([
-        searchAll("Condition", "Condition?patient=" + enc(pid) + "&_count=100"),
-        searchAll("AllergyIntolerance", "AllergyIntolerance?patient=" + enc(pid) + "&_count=100"),
-        searchAll("MedicationRequest", "MedicationRequest?patient=" + enc(pid) + "&_count=100", { resolveReferences: ["medicationReference"] }),
-        searchAll("Immunization", "Immunization?patient=" + enc(pid) + "&_count=100"),
-        searchAll("Observation", "Observation?patient=" + enc(pid) + "&category=laboratory,vital-signs&_sort=-date&_count=100"),
-        searchEncounters("Encounter?patient=" + enc(pid) + "&_sort=-date&_count=100" +
-          "&_include=Encounter:service-provider&_include=Encounter:participant&_include=Encounter:location")
-      ]);
-      app.raw = { conditions: found[0].items, medications: found[2].items, immunizations: found[3].items, observations: found[4].items };
-      app.prescribers = await loadPrescribers(found[2].items, found[5].included || []);
-      app.visit = prepareLastVisit(found[5]);
-      app.care = prepareCareTeam(found[5]);
-
-      app.data = {
-        conditions: prepareConditions(found[0]),
-        allergies: prepareAllergies(found[1]),
-        medications: prepareMedications(found[2]),
-        immunizations: prepareImmunizations(found[3]),
-        results: prepareResults(found[4])
-      };
-
-      renderAllergyAlert(app.data.allergies);
-      renderTiles(app.data);
-      renderResults(app.data.results);
-      renderConditions(app.data.conditions);
-      renderMedications(app.data.medications);
-      renderImmunizations(app.data.immunizations);
-      renderLastVisit(app.visit);
-      renderCareTeam(app.care);
-      setupWhatsNew(pid);
-      app.caregiver = loadCaregiver();
-      applyCaregiver();
-      setupForm("details", pid, recordDetails(app.patient));
-      setupForm("intake", pid);
-      setupReview();
-      setupTrusted();
-      renderAllergyAlert(app.data.allergies);
-      renderMedications(app.data.medications);
-      renderCardContact();
-      updateJumpLinks();
-
-      setStatus("Your health summary is ready.");
-      $("status").classList.add("done");
-      if (app.sessionExpired) showSessionEnded();
-    }
-
-    // ------------------------------------------------------------------
     // What's new: changes since the patient last opened CarryCare on this
     // device, or the latest months of the record. The time of the last visit
     // is kept in localStorage; within one session the earlier value is reused.
@@ -1311,91 +1811,9 @@
       setStatus("Caregiver mode is off.");
     });
 
-
-    // Runs one FHIR search, following up to MAX_PAGES pages, and returns
-    // { ok, items }. A failed search returns ok: false so the page can say
-    // "couldn't load" instead of wrongly saying "none recorded".
-    // Encounter search that keeps the resources pulled in by _include
-    // (Organization, Practitioner, Location) next to the encounters.
-    function searchEncounters(url) {
-      return app.client.request(url, { pageLimit: MAX_PAGES, flat: true })
-        .then(function (items) {
-          var all = Array.isArray(items) ? items : [];
-          return { ok: true, items: all.filter(function (r) { return r && r.resourceType === "Encounter"; }),
-                   included: all.filter(function (r) { return r && r.resourceType !== "Encounter"; }) };
-        })
-        .catch(function (error) {
-          if (isAuthError(error)) app.sessionExpired = true;
-          console.warn("Encounter search failed");
-          return { ok: false, items: [], included: [], error: error };
-        });
-    }
-
-    function searchAll(type, url, extra) {
-      var options = Object.assign({ pageLimit: MAX_PAGES, flat: true }, extra || {});
-      return app.client.request(url, options)
-        .then(function (items) {
-          var list = (Array.isArray(items) ? items : []).filter(function (r) { return r && r.resourceType === type; });
-          return { ok: true, items: list };
-        })
-        .catch(function (error) {
-          if (isAuthError(error)) app.sessionExpired = true;
-          console.warn(type + " search failed");   // no patient details in the console
-          return { ok: false, items: [], error: error };
-        });
-    }
-
     // ------------------------------------------------------------------
-    // Preparing data: keep usable records, split current from past items.
+    // Helpers for STEP 4: medicine names, doses, prescribers, test names and values.
     // ------------------------------------------------------------------
-    var SKIP_VERIFICATION = ["entered-in-error", "refuted"];
-
-    // Reads Condition.clinicalStatus and verificationStatus. Active, recurrence
-    // and relapse count as current. Social "findings" go in their own group.
-    function prepareConditions(res) {
-      var usable = res.items.filter(function (c) { return SKIP_VERIFICATION.indexOf(firstCode(c.verificationStatus)) < 0; });
-      var dateOf = function (c) { return c.onsetDateTime || (c.onsetPeriod && c.onsetPeriod.start) || c.recordedDate; };
-      usable.sort(byNewest(dateOf));
-      var current = [], findings = [], past = [];
-      usable.forEach(function (c) {
-        var status = firstCode(c.clinicalStatus);
-        var isCurrent = !status || ["active", "recurrence", "relapse"].indexOf(status) >= 0;
-        var raw = c.code && (c.code.text || (c.code.coding && c.code.coding[0] && c.code.coding[0].display)) || "";
-        var item = { name: codeText(c.code) || "Unnamed condition", date: dateOf(c), abatement: c.abatementDateTime, resource: c };
-        if (!isCurrent) past.push(item);
-        else if (/\((finding|situation)\)\s*$/i.test(raw)) findings.push(item);
-        else current.push(item);
-      });
-      return { ok: res.ok, current: dedupe(current), findings: dedupe(findings), past: dedupe(past) };
-    }
-
-    // Reads AllergyIntolerance.code, reaction[0].manifestation and criticality.
-    // Inactive or resolved allergies are left out of the alert.
-    function prepareAllergies(res) {
-      var current = res.items.filter(function (a) {
-        if (SKIP_VERIFICATION.indexOf(firstCode(a.verificationStatus)) >= 0) return false;
-        var status = firstCode(a.clinicalStatus);
-        return !status || status === "active";
-      }).map(function (a) {
-        var reaction = a.reaction && a.reaction[0] && a.reaction[0].manifestation && a.reaction[0].manifestation[0];
-        return { name: codeText(a.code) || "Unnamed allergy", reaction: codeText(reaction), high: a.criticality === "high", resource: a };
-      });
-      return { ok: res.ok, current: dedupe(current) };
-    }
-
-    // Reads MedicationRequest.status, the medication name (resolving
-    // medicationReference when needed) and dosageInstruction.
-    function prepareMedications(res) {
-      var usable = res.items.filter(function (m) { return m.status !== "entered-in-error"; });
-      usable.sort(byNewest(function (m) { return m.authoredOn; }));
-      var current = [], past = [];
-      usable.forEach(function (m) {
-        var item = { name: medicationName(m), dose: doseText(m), status: m.status, date: m.authoredOn,
-          prescriber: prescriberName(m.requester), rxnorm: rxnormCode(m), resource: m };
-        (m.status === "active" || m.status === "on-hold" ? current : past).push(item);
-      });
-      return { ok: res.ok, current: dedupe(current), past: dedupe(past) };
-    }
 
     // Reads MedicationRequest.requester. Names come from the Practitioners the
     // Encounter search already included; any others are read one at a time
@@ -1454,51 +1872,6 @@
       return parts.join(", ").trim();
     }
 
-    // Reads Immunization.vaccineCode and occurrenceDateTime; newest first.
-    function prepareImmunizations(res) {
-      var list = res.items.filter(function (i) { return i.status !== "entered-in-error" && i.status !== "not-done"; })
-        .sort(byNewest(function (i) { return i.occurrenceDateTime || i.recorded; }))
-        .map(function (i) { return { name: codeText(i.vaccineCode) || "Unnamed vaccine", date: i.occurrenceDateTime || i.recorded, resource: i }; });
-      return { ok: res.ok, items: list };
-    }
-
-    // Reads Observation.code, value[x], component (for blood pressure),
-    // interpretation, referenceRange, status and effective date.
-    // Groups readings by test, keeps the latest and the one before it.
-    function prepareResults(res) {
-      var usable = res.items.filter(function (o) { return ["entered-in-error", "cancelled"].indexOf(o.status) < 0; });
-      usable.sort(byNewest(obsDate));
-      var groups = {}, order = [];
-      usable.forEach(function (o) {
-        var c = o.code && o.code.coding && o.code.coding[0];
-        var key = c ? (c.system || "") + "|" + c.code : (o.code && o.code.text) || "unknown";
-        if (!groups[key]) { groups[key] = []; order.push(key); }
-        groups[key].push(o);
-      });
-      var rows = order.map(function (key) {
-        var list = groups[key];
-        var latest = list[0], previous = list[1] || null;
-        var value = obsValue(latest);
-        var prevValue = previous ? obsValue(previous) : null;
-        var official = codeText(latest.code) || "Unnamed test";
-        var friendly = friendlyTestName(latest.code);
-        return {
-          name: friendly || official,
-          officialName: friendly && friendly.toLowerCase() !== official.toLowerCase() ? official : "",
-          value: value,
-          flag: obsFlag(latest),
-          range: obsRange(latest),
-          date: obsDate(latest),
-          preliminary: latest.status === "preliminary",
-          trend: trendText(value, prevValue),
-          previousDate: previous ? obsDate(previous) : null,
-          resource: latest
-        };
-      });
-      rows.sort(function (a, b) { return (b.flag ? 1 : 0) - (a.flag ? 1 : 0) || timeOf(b.date) - timeOf(a.date); });
-      return { ok: res.ok, rows: rows };
-    }
-
     // Patient-friendly names for common LOINC tests. The official name is still shown underneath.
     var FRIENDLY_TESTS = {
       "85354-9": "Blood pressure", "8480-6": "Systolic blood pressure", "8462-4": "Diastolic blood pressure",
@@ -1540,21 +1913,6 @@
       if (o.valueCodeableConcept) return { text: codeText(o.valueCodeableConcept), nums: null };
       if (o.valueString) return { text: o.valueString, nums: null };
       return { text: "Not recorded", nums: null, missing: true };
-    }
-
-    // High/Low only when the record says so (interpretation) or gives a
-    // reference range. No thresholds are invented.
-    function obsFlag(o) {
-      var code = o.interpretation && o.interpretation[0] && firstCode(o.interpretation[0]);
-      if (["H", "HH", "HU", ">"].indexOf(code) >= 0) return { label: "High", kind: "high" };
-      if (["L", "LL", "LU", "<"].indexOf(code) >= 0) return { label: "Low", kind: "low" };
-      if (["A", "AA"].indexOf(code) >= 0) return { label: "Abnormal", kind: "high" };
-      var v = o.valueQuantity && o.valueQuantity.value, r = o.referenceRange && o.referenceRange[0];
-      if (typeof v === "number" && r) {
-        if (r.high && typeof r.high.value === "number" && v > r.high.value) return { label: "High", kind: "high" };
-        if (r.low && typeof r.low.value === "number" && v < r.low.value) return { label: "Low", kind: "low" };
-      }
-      return null;
     }
 
     function obsRange(o) {
@@ -1692,38 +2050,6 @@
       document.querySelectorAll("[data-review-prompt]").forEach(function (n) { n.hidden = true; });
     }
 
-    // Allergy banner: words and an icon-free text label, so meaning never depends on colour.
-    function renderAllergyAlert(allergies) {
-      var box = clear($("allergy-alert"));
-      if (!allergies.ok) {
-        box.className = "alert alert-warn";
-        box.appendChild(el("strong", { text: "Allergies couldn't be loaded. " }));
-        box.appendChild(document.createTextNode("Please confirm your allergies with your doctor."));
-        return;
-      }
-      var added = (app.review && app.review.addedAllergies) || [];
-      if (!allergies.current.length && !added.length) {
-        box.className = "alert alert-neutral";
-        box.appendChild(el("strong", { text: "Allergies: " }));
-        box.appendChild(document.createTextNode("No known allergies recorded. This doesn't mean you have none, so check with your clinic."));
-        return;
-      }
-      box.className = "alert alert-danger";
-      box.appendChild(el("strong", { text: "Allergies (" + (allergies.current.length + added.length) + "): " }));
-      allergies.current.forEach(function (a, i) {
-        if (i) box.appendChild(document.createTextNode(" · "));
-        var detail = a.reaction ? " (" + a.reaction + ")" : "";
-        box.appendChild(el("span", { text: a.name + detail + (a.high ? " – high risk" : "") }));
-        var answer = app.review && app.review.allergies[itemId(a)];
-        if (answer) box.appendChild(el("span", { className: "allergy-you", text: " [" + ALLERGY_NOTES[answer.status] + "]" }));
-      });
-      added.forEach(function (t, i) {
-        if (i || allergies.current.length) box.appendChild(document.createTextNode(" · "));
-        box.appendChild(el("span", { text: t }));
-        box.appendChild(el("span", { className: "allergy-you", text: " [added by you]" }));
-      });
-    }
-
     function renderTiles(data) {
       var tiles = clear($("tiles"));
       var flagged = data.results.rows.filter(function (r) { return r.flag; }).length;
@@ -1740,16 +2066,6 @@
           el("span", { className: "tile-value" + (i === 3 ? " text-value" : ""), text: t[1] })
         ]));
       });
-    }
-
-    function sectionMessage(body, ok, emptyText, label) {
-      clear(body);
-      if (!ok) {
-        body.appendChild(el("p", { className: "error-text", text: "We couldn't load your " + label + " right now. Your record may still contain them, so please check with your clinic." }));
-        return true;
-      }
-      if (emptyText) { body.appendChild(el("p", { className: "muted", text: emptyText })); return true; }
-      return false;
     }
 
     // Results table: Test, Result (+ High/Low label), Normal range, Date, Previous.
@@ -2321,50 +2637,6 @@
       return r ? " [Patient: " + ({ confirmed: "still allergic", refuted: "not allergic", unsure: "not sure" })[r.status] + "]" : "";
     }
 
-    // Patient-reported FHIR resources for the shared bundle. They point at the
-    // record's own entries so a clinic system can match them up.
-    var PATAST = { security: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue", code: "PATAST", display: "patient asserted" }] };
-    function reviewResources(key, urlFor) {
-      var r = app.review, out = [], when = r.updated || new Date().toISOString(), patient = { reference: "Patient/" + app.patient.id };
-      var who = app.caregiver ? "caregiver " + caregiverText() : "the patient";
-      if (key === "medications") {
-        app.data.medications.current.forEach(function (m) {
-          var a = r.meds[itemId(m)];
-          if (!a) return;
-          var concept = m.resource.medicationCodeableConcept || (m.resource.medicationReference && m.resource.medicationReference.code) || { text: m.name };
-          var res = { resourceType: "MedicationStatement", meta: PATAST,
-            status: { taking: "active", changed: "active", stopped: "stopped", unsure: "unknown" }[a.status],
-            medicationCodeableConcept: JSON.parse(JSON.stringify(concept)), subject: patient, dateAsserted: when, informationSource: patient,
-            note: [{ text: "Reviewed by " + who + " in " + APP_NAME + ": " + MED_CHOICES.filter(function (c) { return c[0] === a.status; })[0][1].toLowerCase() + (a.status === "changed" && a.note ? ". Takes it now: " + a.note : "") + "." }] };
-          if (urlFor(m.resource)) res.derivedFrom = [{ reference: urlFor(m.resource) }];
-          out.push(res);
-        });
-        r.addedMeds.forEach(function (text) {
-          out.push({ resourceType: "MedicationStatement", meta: PATAST, status: "active", medicationCodeableConcept: { text: text },
-            subject: patient, dateAsserted: when, informationSource: patient, note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record. Patient-reported: please verify before adding to the record." }] });
-        });
-      }
-      if (key === "allergies") {
-        app.data.allergies.current.forEach(function (al) {
-          var a = r.allergies[itemId(al)];
-          if (!a || a.status !== "refuted") return;
-          out.push({ resourceType: "AllergyIntolerance", meta: PATAST,
-            clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "inactive" }] },
-            verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "refuted" }] },
-            code: JSON.parse(JSON.stringify(al.resource.code || { text: al.name })), patient: patient, recordedDate: when, asserter: patient,
-            note: [{ text: "Reported by " + who + " in " + APP_NAME + " as not allergic. Please confirm before acting on this." }] });
-        });
-        r.addedAllergies.forEach(function (text) {
-          out.push({ resourceType: "AllergyIntolerance", meta: PATAST,
-            clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "active" }] },
-            verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "unconfirmed" }] },
-            code: { text: text }, patient: patient, recordedDate: when, asserter: patient,
-            note: [{ text: "Added by " + who + " in " + APP_NAME + "; not in the record. Patient-reported: please verify before adding to the record." }] });
-        });
-      }
-      return out;
-    }
-
     // ------------------------------------------------------------------
     // Patient-entered forms (personal details and the digital check-in form).
     // CarryCare can't change the official record, so these are saved in this
@@ -2635,25 +2907,6 @@
       window.print();
     });
 
-    // Sign out: stop any active QR link, forget the SMART session and the saved
-    // check-in details, then go back to the start page.
-    $("sign-out").addEventListener("click", function (event) {
-      event.preventDefault();
-      if (app.activeLink) revokeLink(app.activeLink, true);
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      try {
-        if (app.client && app.client.patient.id) {
-          localStorage.removeItem(formKey("intake", app.client.patient.id));
-          localStorage.removeItem(formKey("details", app.client.patient.id));
-          localStorage.removeItem("carrycare-caregiver-" + app.client.patient.id);
-          localStorage.removeItem("carrycare-review-" + app.client.patient.id);
-          localStorage.removeItem("carrycare-questions-" + app.client.patient.id);   // older versions
-        }
-      } catch (e) { /* storage unavailable */ }
-      sessionStorage.clear();
-      setTimeout(function () { location.href = "./"; }, app.activeLink ? 300 : 0);
-    });
-
     // ------------------------------------------------------------------
     // Sharing for check-in: SMART Health Link carrying a CMS "PatientSharedBundle".
     // Kill the Clipboard spec: https://ktc-spec.github.io/
@@ -2696,120 +2949,11 @@
       };
     }
 
-    // Builds the CMS PatientSharedBundle: a "collection" Bundle with the Patient,
-    // the chosen US Core resources from the record, a readable PDF of them, and
-    // (if chosen and filled in) the patient's check-in note as a second PDF.
-    function buildSharedBundle(chosen, extra) {
-      var patientUrl = "urn:uuid:" + uuid();
-      var entries = [{ fullUrl: patientUrl, resource: JSON.parse(JSON.stringify(app.patient)) }];
-      var dataKeys = chosen.filter(function (k) { return k !== "intake" && k !== "details"; });
-      var urlOf = new Map();   // record resource -> its fullUrl in this bundle
-      var urlFor = function (resource) { return urlOf.get(resource) || ""; };
-      dataKeys.forEach(function (key) {
-        resourcesFor(key).forEach(function (resource) {
-          var copy = JSON.parse(JSON.stringify(resource));
-          // fhirclient put the full Medication inside medicationReference; turn it back into a code.
-          if (copy.medicationReference && copy.medicationReference.resourceType === "Medication") {
-            copy.medicationCodeableConcept = copy.medicationReference.code || { text: medicationName(resource) };
-            delete copy.medicationReference;
-          }
-          var fullUrl = "urn:uuid:" + uuid();
-          urlOf.set(resource, fullUrl);
-          entries.push({ fullUrl: fullUrl, resource: copy });
-        });
-        // The patient's review of this section, as patient-reported resources.
-        if (!app.deceased && app.review) reviewResources(key, urlFor).forEach(function (res) { entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: res }); });
-      });
-      if (dataKeys.length) {
-        entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "60591-5", "Patient summary Document",
-          "Health summary from " + APP_NAME + (app.caregiver ? ", shared by caregiver " + caregiverText() : ""), pdfBase64(buildSummaryPdf(dataKeys))) });
-      }
-      // Patient-written forms go in one Patient Note PDF.
-      var parts = {}, noteIncluded = [];
-      ["details", "intake"].forEach(function (name) {
-        var values = readForm(name);
-        if (chosen.indexOf(name) >= 0 && formHasContent(name, values)) { parts[name] = values; noteIncluded.push(name); }
-      });
-      if (noteIncluded.length) {
-        entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "51855-5", "Patient Note",
-          app.caregiver ? "Details reported by caregiver " + caregiverText() : "Details reported by the patient", pdfBase64(buildPatientNotePdf(parts))) });
-      }
-      if (extra) extra(patientUrl).forEach(function (e) { entries.push(e); });
-      var json = JSON.stringify({ resourceType: "Bundle", type: "collection", timestamp: new Date().toISOString(), entry: entries });
-      // Point references to the patient at the Patient entry inside this bundle.
-      return { json: json.split('"Patient/' + app.patient.id + '"').join('"' + patientUrl + '"'), noteIncluded: noteIncluded };
-    }
-
     function base64url(value) {
       var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
       var binary = "";
       bytes.forEach(function (b) { binary += String.fromCharCode(b); });
       return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-    }
-
-    // Encrypts the chosen sections, hosts them on the public SHL demo server with
-    // a required expiry, then shows the QR code, a countdown and a stop button.
-    async function createHealthLink() {
-      var errorBox = $("share-error"), status = $("share-status");
-      errorBox.textContent = "";
-      var chosen = chosenSections();
-      if (!chosen.length) { errorBox.textContent = "Choose at least one thing to share."; return; }
-      var onlyForms = chosen.every(function (k) { return k === "intake" || k === "details"; });
-      if (onlyForms && !chosen.some(function (k) { return formHasContent(k, readForm(k)); })) {
-        errorBox.textContent = "The forms you chose are empty. Fill them in above, or choose part of your record to share.";
-        return;
-      }
-      if (app.sharing) return;
-      app.sharing = true;
-      $("share-btn").setAttribute("aria-busy", "true");
-
-      try {
-        status.textContent = "Preparing your summary…";
-        var seconds = parseInt($("share-expiry").value, 10);
-        var made = await publishSummary(chosen, seconds, "Health summary from " + APP_NAME, function (t) { status.textContent = t; });
-
-        if (app.activeLink) revokeLink(app.activeLink, true);   // only one active QR at a time
-        app.activeLink = { id: made.id, token: made.token, exp: made.exp };
-        showShareResult(made.link, chosen, made.noteIncluded, made.exp);
-        status.textContent = "Your QR code is ready.";
-      } catch (error) {
-        status.textContent = "";
-        errorBox.textContent = plainError(error);
-      } finally {
-        app.sharing = false;
-        $("share-btn").removeAttribute("aria-busy");
-      }
-    }
-
-    // Builds the bundle for the chosen sections, encrypts it, hosts it on the
-    // SMART Health Link server and returns { link, id, token, exp, noteIncluded }.
-    // Used by the check-in pass and by People I trust.
-    async function publishSummary(chosen, seconds, label, progress, extra) {
-      var built = buildSharedBundle(chosen, extra);
-      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
-      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
-      var token = await new jose.CompactEncrypt(new TextEncoder().encode(built.json))
-        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
-        .encrypt(keyBytes);
-
-      var exp = Math.floor(Date.now() / 1000) + seconds;
-      if (progress) progress("Hosting the encrypted file…");
-      var created = await fetch(SHL_API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ exp: exp }) });
-      if (!created.ok) throw new Error("The demo sharing server could not create a link (" + created.status + "). Please try again later.");
-      var shl = await created.json();
-      var uploaded = await fetch(SHL_API + "/" + enc(shl.id) + "/file", {
-        method: "POST",
-        headers: { "content-type": "application/fhir+json", authorization: "Bearer " + shl.managementToken },
-        body: token
-      });
-      if (!uploaded.ok) throw new Error("The demo sharing server could not store your summary (" + uploaded.status + ").");
-
-      // No passcode, as the Kill the Clipboard spec requires. The spec asks for the
-      // "U" (direct file) flag; this public demo server supports only the standard
-      // manifest flow, which the CMS reference scanner also reads.
-      var payload = { url: SHL_API + "/" + shl.id, key: base64url(keyBytes), exp: exp, label: label.slice(0, 80) };
-      var viewerLink = SHL_VIEWER + "shlink:/" + base64url(JSON.stringify(payload));
-      return { link: viewerLink, id: shl.id, token: shl.managementToken, exp: exp, noteIncluded: built.noteIncluded };
     }
 
     var countdownTimer = null;
@@ -2877,14 +3021,6 @@
       $("share-edit").hidden = true;
       $("share-btn").textContent = "Create QR code";
       $("share-status").textContent = message;
-    }
-
-    // Deactivates a link on the demo server (DELETE with its management token),
-    // so the QR code stops working straight away.
-    function revokeLink(link, quiet) {
-      return fetch(SHL_API + "/" + enc(link.id), { method: "DELETE", headers: { authorization: "Bearer " + link.token }, keepalive: true })
-        .then(function (res) { if (!res.ok && !quiet) throw new Error("status " + res.status); })
-        .catch(function (error) { if (!quiet) throw error; });
     }
 
     $("stop-btn").addEventListener("click", function () {
@@ -2957,22 +3093,6 @@
       });
     }
 
-    function withdrawTrusted(p, btn) {
-      if (!confirm("Withdraw " + p.name + "'s access? Their link will stop working straight away.")) return;
-      btn.disabled = true;
-      $("trusted-error").textContent = "";
-      revokeLink({ id: p.linkId, token: p.token }, false).then(function () {
-        p.withdrawnAt = new Date().toISOString();
-        delete p.token;
-        trustedLog("Withdrew access for " + p.name + " (" + ROLES[p.role].label + ")");
-        saveTrusted(); renderTrusted();
-        setStatus("Access withdrawn for " + p.name + ".");
-      }, function () {
-        btn.disabled = false;
-        $("trusted-error").textContent = "Couldn't reach the sharing server to withdraw " + p.name + "'s access. Try again. Otherwise the link stops working when access ends.";
-      });
-    }
-
     function setRoleDefaults() {
       var role = (document.querySelector('input[name="tp-role"]:checked') || {}).value || "caregiver";
       document.querySelectorAll('input[name="tp-share"]').forEach(function (i) { i.checked = ROLES[role].sections.indexOf(i.value) >= 0; });
@@ -3037,11 +3157,8 @@
     });
     $("trusted-done").addEventListener("click", function () { $("trusted-new").hidden = true; $("trusted-new-link").value = ""; $("trusted-open").focus(); });
 
-
     // Reads RelatedPerson and Consent for the patient (read-only) and lists
     // them under "On your health record". Runs after the summary has loaded.
-    var CONSENT_CLASS = { allergies: "AllergyIntolerance", medications: "MedicationRequest", conditions: "Condition",
-                          immunizations: "Immunization", results: "Observation", details: "DocumentReference" };
     function loadOnRecord() {
       var pid = app.client.patient.id, body = $("trusted-record");
       Promise.all([
@@ -3073,30 +3190,7 @@
       });
     }
 
-    // The person and the patient's consent, as FHIR, added to that person's
-    // shared bundle (not written to the record). Marked patient-asserted.
-    function consentResources(person) {
-      return function (patientUrl) {
-        var rpUrl = "urn:uuid:" + uuid();
-        var related = { resourceType: "RelatedPerson", meta: PATAST, active: true, patient: { reference: patientUrl },
-          name: [{ text: person.name }],
-          relationship: [{ text: ROLES[person.role].label }].concat(person.relationship ? [{ text: person.relationship }] : []) };
-        var consent = { resourceType: "Consent", meta: PATAST, status: "active",
-          scope: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/consentscope", code: "patient-privacy", display: "Privacy Consent" }] },
-          category: [{ coding: [{ system: "http://loinc.org", code: "59284-0", display: "Patient Consent" }] }],
-          patient: { reference: patientUrl }, dateTime: person.grantedAt, performer: [{ reference: patientUrl }],
-          policyRule: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ActCode", code: "OPTIN", display: "opt-in" }],
-            text: "Express consent given by " + (app.caregiver ? "caregiver " + caregiverText() : "the patient") + " in " + APP_NAME + ". It can be withdrawn at any time." },
-          provision: { type: "permit", period: { start: person.grantedAt, end: new Date(person.exp * 1000).toISOString() },
-            actor: [{ role: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ParticipationType", code: "IRCP", display: "information recipient" }] }, reference: { reference: rpUrl } }],
-            action: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/consentaction", code: "access", display: "Access" }] }],
-            "class": person.sections.map(function (k) { return { system: "http://hl7.org/fhir/resource-types", code: CONSENT_CLASS[k] }; }) } };
-        return [{ fullUrl: rpUrl, resource: related }, { fullUrl: "urn:uuid:" + uuid(), resource: consent }];
-      };
-    }
-
     function setupTrusted() { app.trusted = loadTrusted(); renderTrusted(); loadOnRecord(); }
-
 
     // "Change what's shared": shows the options again under an active QR code.
     $("share-edit").addEventListener("click", function () {
