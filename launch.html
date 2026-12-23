@@ -46,23 +46,39 @@
     <p><a href="./">Back to CarryCare</a></p>
   </main>
   <script>
-    // Read-only scopes. launch/patient asks the sandbox for a patient.
-    // patient/Medication.read lets the app show medication names that are
-    // stored as a separate Medication resource.
-    var SCOPE = "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Medication.read patient/Immunization.read patient/Observation.read patient/Encounter.read patient/Organization.read patient/Practitioner.read patient/Location.read patient/RelatedPerson.read patient/Consent.read";
-    var PICKER_ORIGIN = "https://patient-browser.smarthealthit.org";
-    // Demo patients come from demo-patients.js (edit that file to change the list).
-    // The fallback is used only if that file is missing.
-    var SAFE_ID = /^[A-Za-z0-9\-.]{1,64}$/;
-    var DEMO_PATIENTS = (Array.isArray(window.CARRYCARE_DEMO_PATIENTS) ? window.CARRYCARE_DEMO_PATIENTS : [])
-      .filter(function (p) { return p && SAFE_ID.test(String(p.id || "")); });
-    if (!DEMO_PATIENTS.length) DEMO_PATIENTS = [{ id: "76d2fa2d-66a6-4823-8dab-52cd70822844", name: "Mrs. Reyna Ziemann", featured: true }];
-    var FEATURED = DEMO_PATIENTS.filter(function (p) { return p.featured; })[0] || DEMO_PATIENTS[0];
+    // ====================================================================
+    // SMART LAUNCH, the start of the sign-in (Requirement 3)
+    // This is a standalone patient launch: the user opens this page from CarryCare,
+    // not from inside a hospital system. Point out, in order:
+    //   A. SCOPES         what the app asks permission to read
+    //   B. FHIR SERVER    the sandbox address, called the iss
+    //   C. AUTHORIZE      client ID, redirect address, and the redirect to sign in
+    // Next: the sandbox sends the browser to index.html, "STEP 1".
+    // ====================================================================
 
-    // Builds the SMART Health IT R4 sandbox address. The "/sim/..." segment tells
-    // the sandbox this is a patient standalone launch (the 3). When a patient id
-    // is given, it goes in slot 2 and slot 5 (skip_login) is set to 1, so the
-    // sandbox signs in as that patient without its 10-person dropdown.
+    // A. SCOPES. The permissions shown on the Approve screen. All read-only.
+    var SCOPE = [
+      "launch/patient",                    // tell the app which patient signed in
+      "openid", "fhirUser",                // who is signed in
+      "patient/Patient.read",              // name, birth date, MRN
+      "patient/AllergyIntolerance.read",   // allergies
+      "patient/Condition.read",            // problems
+      "patient/MedicationRequest.read",    // prescriptions
+      "patient/Medication.read",           // medicine names stored separately
+      "patient/Immunization.read",         // vaccines
+      "patient/Observation.read",          // lab results and vital signs
+      "patient/Encounter.read",            // visits
+      "patient/Organization.read",         // clinics and hospitals
+      "patient/Practitioner.read",         // clinicians
+      "patient/Location.read",             // places of care
+      "patient/RelatedPerson.read",        // contacts on the record
+      "patient/Consent.read"               // consent decisions on the record
+    ].join(" ");
+
+    // B. FHIR SERVER (the iss). Builds the SMART Health IT R4 sandbox address.
+    // The "/sim/..." part tells the sandbox how to behave: 3 means patient
+    // standalone launch. With a patient id, the sandbox signs in as that patient
+    // and skips its own 10-person login list.
     function sandboxIss(patientId) {
       var launchOptions = [
         3, patientId || "", "", "AUTO",
@@ -75,14 +91,20 @@
         + "/fhir";
     }
 
-    // authorize() redirects the browser. Code after it does not run
-    // unless the sandbox cannot be reached. A different iss on the query
-    // string wins, so the SMART Launcher can still start this same page.
+    // C. AUTHORIZE. The library looks up the sandbox's sign-in address, creates the
+    // PKCE values and the state, then redirects the browser. Code after it does not
+    // run unless the sandbox cannot be reached. A different iss on the query string
+    // wins, so the SMART Launcher can still start this same page.
     function authorize(patientId) {
       FHIR.oauth2.authorize({
-        clientId: "my_web_app",             // public client, no secret needed in the sandbox
+        // Public client: it names the app and is not a secret.
+        clientId: "my_web_app",
+        // From A.
         scope: SCOPE,
-        redirectUri: "index.html",          // fhirclient turns this into the full GitHub Pages URL
+        // Where the sandbox returns with the one-time code. The library turns
+        // this into the full GitHub Pages address.
+        redirectUri: "index.html",
+        // From B.
         iss: sandboxIss(patientId)
       }).catch(function (error) {
         document.getElementById("title").textContent = "Could not start sign-in";
@@ -90,6 +112,20 @@
         showError((error && error.message) || String(error));
       });
     }
+
+    // ====================================================================
+    // SUPPORTING CODE: which patient to sign in as, and the patient picker.
+    // ====================================================================
+
+    var PICKER_ORIGIN = "https://patient-browser.smarthealthit.org";
+
+    // Demo patients come from demo-patients.js (edit that file to change the list).
+    // The fallback is used only if that file is missing.
+    var SAFE_ID = /^[A-Za-z0-9\-.]{1,64}$/;
+    var DEMO_PATIENTS = (Array.isArray(window.CARRYCARE_DEMO_PATIENTS) ? window.CARRYCARE_DEMO_PATIENTS : [])
+      .filter(function (p) { return p && SAFE_ID.test(String(p.id || "")); });
+    if (!DEMO_PATIENTS.length) DEMO_PATIENTS = [{ id: "76d2fa2d-66a6-4823-8dab-52cd70822844", name: "Mrs. Reyna Ziemann", featured: true }];
+    var FEATURED = DEMO_PATIENTS.filter(function (p) { return p.featured; })[0] || DEMO_PATIENTS[0];
 
     function showError(message) { document.getElementById("error").textContent = message; }
 
