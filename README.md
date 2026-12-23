@@ -1,11 +1,11 @@
 # CarryCare
 
-A patient-facing SMART on FHIR app that gives patients **one health summary, checked by them, ready to share**. CarryCare brings allergies, conditions, medications, vaccines and results together from the patient's record. The patient then reviews the list (still taking, stopped, taking differently, not allergic) and adds anything missing. They share the reconciled summary with a clinic as an expiring QR code (a SMART Health Link, as used by the CMS Kill the Clipboard initiative), or with people they trust (a substitute decision-maker, caregiver, or family member or friend) through a time-limited link they can withdraw. It runs as static files on GitHub Pages against the SMART Health IT R4 sandbox, which holds **synthetic patients only**.
+A patient-facing SMART on FHIR app that gives patients **one health summary, checked by them, ready to share**. CarryCare brings allergies, conditions, medications, vaccines and results together from the patient's record. The patient then reviews the list (still taking, stopped, taking differently, not allergic) and adds anything missing. CarryCare is a standalone app: these answers never go into a clinic's EHR by themselves, and a clinician reviews them first. Patients share the reconciled summary with a clinic as an expiring QR code (a SMART Health Link, as used by the CMS Kill the Clipboard initiative), or with people they trust (a substitute decision-maker, caregiver, or family member or friend) through a time-limited link they can withdraw. It runs as static files on GitHub Pages against the SMART Health IT R4 sandbox, which holds **synthetic patients only**.
 
 - **App:** https://annrjohn.github.io/CarryCare/
 - **Repository:** https://github.com/AnnRJohn/CarryCare
 
-![CarryCare signed in as a synthetic demo patient: patient band with summary counts, allergy alert, recent results and the check-in pass](docs/screenshot-summary.png)
+![CarryCare signed in as a synthetic demo patient: patient details with a masked MRN, summary counts, allergy alert, section links and last visit](docs/screenshot-summary.png)
 
 ## Launch instructions
 
@@ -28,12 +28,12 @@ Full walkthrough:
 2. Under **Choose a patient to explore**, keep **Mrs. Reyna Ziemann (featured)** selected and select **Sign in as this patient**. The page shows "Starting patient sign-in…" and redirects to the sandbox. Because the demo patient is set in the launch, the sandbox skips its patient login.
 3. On **Authorize App Launch**, review the requested permissions and select **Approve**.
 4. The browser returns to `index.html`. **Success:** the page shows **Health summary for Reyna Ziemann**, an allergy alert, **Recent results**, and a **Check-in pass** with **Create QR code**.
-5. Under **Medications**, select **Something not right? Update my medications** to open **Review my list**, which is optional and stays closed until you choose to make a change. Mark one medication **Stopped** and one allergy **Not allergic**, add a medicine under **Tell your clinic about a medicine you take that isn't listed**, and select **Save my review**. The badge shows how many items you answered, and **Medications** and the allergy alert now show your answers ("You stopped this", "[added by you]").
+5. Under **Medications**, select **Something not right? Update my medications** to open **Review my list**, which is optional and stays closed until you choose to make a change. Mark one medication **Stopped** and one allergy **Not allergic**, add a medicine under **Tell your clinic about a medicine you take that isn't listed**, and select **Save my review**. The badge shows how many items you answered, and **Medications** and the allergy alert now show your answers: the stopped medicine moves under **Not taking**, marked "You stopped this", and the added one is marked as yours.
 6. Fill in a few fields in **My check-in details** (for example, **Reason for visit**) and select **Save check-in details**. A green "✓ Saved in this browser" message appears.
 7. Select **Check in now** in the top bar. The pass says "Your review of medications and allergies is included" and shows a QR code and **Expires in 14:59** counting down. Scan it with a phone: the SMART Health Link viewer opens and decrypts the shared summary.
 8. Select **Stop sharing now**. The pass says the QR code no longer works.
 
-To try other patients, use **Choose a patient to explore** on the start page (about 620 synthetic patients) or **Search all sandbox patients**. `health.html` confirms the site is being served. If sign-in shows an error, close the tab and start again from step 1.
+To try other patients, use **Choose a patient to explore** on the start page (about 620 synthetic patients, with **Search by name**), or open `launch.html?picker=1` to pick one in the sandbox's patient browser. `health.html` confirms the site is being served. If sign-in shows an error, close the tab and start again from step 1.
 
 ## Requirement 1: Working app and clear purpose
 
@@ -42,7 +42,8 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
 **What the user can do:**
 
 - Review their record in one place: allergies at the top, active conditions, current medications, vaccines, and the latest result per test with **High**/**Low** labels and the previous value ("↑ Up from 131/84").
-- **Review my list** (optional, opened only when the patient wants to make a change): mark each current medication **Still taking**, **Taking differently** (with how they take it now), **Stopped** or **Not sure**, and each allergy **Still allergic**, **Not allergic** or **Not sure**, and add medicines and allergies missing from the record. A counter shows progress ("3 of 7 reviewed"). The answers appear beside the record items and travel with what is shared, labelled as patient-reported.
+- **Review my list** (optional, opened only when the patient wants to make a change): mark each current medication **Still taking**, **Taking differently** (with how they take it now), **Stopped** or **Not sure**, and each allergy **Still allergic**, **Not allergic** or **Not sure**, and add medicines and allergies missing from the record. A badge shows how many items are answered ("3 answered"). The answers appear beside the record items and travel with what is shared, labelled as patient-reported. The section tells the patient that nothing they enter goes into the clinic's EHR by itself: a clinician needs to review it first and decide what to add.
+- Jump to any section from the links under the allergy alert, with the summaries first and the forms, People I trust and check-in pass after them.
 - See their **Last visit**: what kind of visit it was, when, how long, the reason, and what the record links to it (conditions, medications, vaccines, tests), so a family member who wasn't in the room can catch up.
 - See their **Care team & clinics**: the facilities and clinicians named on their visits, with address, phone, number of visits and the last visit date.
 - Use **reading aids** in **More**: text size from 100% to 150%, **High contrast**, and **Read summary aloud** (the browser's built-in voice reads the allergies, medications, conditions and last visit).
@@ -55,7 +56,7 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
 - Use **People I trust** to give a named person access: choose their role (**substitute decision-maker**, **caregiver**, or **family member or friend**), what they can see (defaults follow the role, so they get only what they need), and for how long (1 or 7 days). The patient ticks an express-consent box before access is given. Each person gets their own SMART Health Link, shown once to send themselves. The list shows who has access, what they can see and until when, with **Withdraw access**, which stops the link straight away. An **Access history** records each grant and withdrawal.
   - Designed around the consent ideas in Ontario's *Personal Health Information Protection Act* (PHIPA): sharing with family or friends needs the patient's consent, consent can be limited and withdrawn, and a substitute decision-maker can act for a patient who can't. CarryCare is a tool for the patient, not a health information custodian, and the demo does not verify identities or substitute decision-maker authority.
 
-**Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign; newest-first results with flags, ranges and trends; current vs. past filtering; the two patient forms; the CMS Kill the Clipboard bundle with PDFs; expiring, revocable QR codes; a patient chooser; handling for deceased patients; What's new; caregiver mode; People I trust, with consent, limited access and withdrawal; and Review my list, which reconciles medications and allergies with the patient.
+**Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign with section links and reading aids; newest-first results with flags, ranges and trends; current vs. past filtering; medication details with prescribers and a Not taking group; Last visit and Care team & clinics; a masked MRN; the two patient forms; the CMS Kill the Clipboard bundle with PDFs; expiring, revocable QR codes; a patient chooser; handling for deceased patients; What's new; caregiver mode; People I trust, with consent, limited access and withdrawal; and Review my list, which reconciles medications and allergies with the patient.
 
 ## Requirement 2: FHIR data retrieval and use
 
@@ -78,11 +79,26 @@ Each search follows the Bundle's `next` link for up to 3 pages. The start page's
 
 **How the resources relate:** every clinical resource points to its patient through a reference (`subject` or `patient`, e.g. `"Patient/76d2…"`), and every search is filtered to the signed-in patient's id from the launch context. A `MedicationRequest` names its drug either in `medicationCodeableConcept` or through `medicationReference` to a `Medication`. Observations are grouped by their first `code.coding`; blood pressure is one Observation (`85354-9`) with systolic (`8480-6`) and diastolic (`8462-4`) in `component`.
 
-**Code:** all requests are in `index.html`: the main flow is numbered STEP 1 to STEP 8; `start()` reads the Patient and `loadSummary()` runs the searches; `searchAll()` runs each search with paging; `prepareConditions()`, `prepareAllergies()`, `prepareMedications()`, `prepareImmunizations()` and `prepareResults()` filter and sort; `obsValue()`, `obsFlag()`, `obsRange()` and `trendText()` read Observations; `recordDetails()` reads the Patient's contact fields; `loadSandboxPatients()` builds the patient list; `setupWhatsNew()` and `newItems()` find items dated after the chosen point using each resource's own date (`onsetDateTime`/`recordedDate`, `authoredOn`, `occurrenceDateTime`, `effectiveDateTime`).
+**Code map:** the main flow in `index.html` is numbered in running order, and a code map at the top of the script lists it. Search for `STEP 1.` and so on.
+
+| Step | Functions | Requirement |
+| --- | --- | --- |
+| STEP 1. Finish the sign-in and get the patient | `FHIR.oauth2.ready()`, `start()` | 3 |
+| STEP 2. Load the FHIR data | `loadSummary()` | 2 |
+| STEP 3. Run a search safely | `searchAll()`, `searchEncounters()` | 2, 4 |
+| STEP 4. Turn FHIR into plain information | `prepareConditions()` to `obsFlag()` | 4 |
+| STEP 5. Show the summary and missing data | `showSummary()`, `renderAllergyAlert()`, `sectionMessage()` | 4 |
+| STEP 6. Review my list | `reviewResources()` | 1 |
+| STEP 7. Share with an expiring QR code | `createHealthLink()`, `publishSummary()`, `buildSharedBundle()`, `revokeLink()` | 6 |
+| STEP 8. People I trust, and signing out | `consentResources()`, `withdrawTrusted()` | 5 |
+
+**What the data functions do:** `start()` reads the Patient; `loadSummary()` runs the six searches together; `searchAll()` runs each search with paging; `prepareConditions()`, `prepareAllergies()`, `prepareMedications()`, `prepareImmunizations()` and `prepareResults()` filter and sort; `obsValue()`, `obsFlag()`, `obsRange()` and `trendText()` read Observations; `recordDetails()` reads the Patient's contact fields; `loadSandboxPatients()` builds the patient list; `setupWhatsNew()` and `newItems()` find items dated after the chosen point using each resource's own date (`onsetDateTime`/`recordedDate`, `authoredOn`, `occurrenceDateTime`, `effectiveDateTime`).
 
 ## Requirement 3: SMART workflow and settings
 
 Library: [`fhirclient.js` 3.0.1](https://docs.smarthealthit.org/client-js/), loaded from jsDelivr.
+
+**Where to look:** `launch.html` starts the sign-in, with comments **A. SCOPES**, **B. FHIR SERVER** and **C. AUTHORIZE**. `index.html` **STEP 1** finishes it.
 
 | Component | In this app |
 | --- | --- |
@@ -102,12 +118,12 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 - Missing values show **"Not recorded"**. A failed search shows **"We couldn't load your … right now"**, never "None recorded", so missing data is never presented as "no allergies".
 - **High**/**Low** labels appear only when the record has an `interpretation` or a `referenceRange`; the app invents no thresholds. Trends report direction only ("Up from", "Down from"), never "better" or "worse". Labels are words, not just colours.
 - Results marked `entered-in-error` or `cancelled` are ignored; `preliminary` results are labelled; results over a year old say so.
-- Resolved conditions and stopped medications are shown only in collapsible history lists.
+- The summary counts only active conditions and current medications. Resolved conditions are in a collapsible history list. Stopped, completed or cancelled prescriptions, and any the patient marked **Stopped**, are listed under **Not taking**, still showing the record's own status.
 - **Deceased patients:** when `Patient.deceasedDateTime` or `deceasedBoolean` is set, the page shows a respectful notice with the date of death (or says it isn't recorded), "Died" and "Age at death" instead of a current age, relabels lists as "as last recorded", and turns off check-in and sharing.
 - Patient-entered details are labelled in the shared PDF as reported by the patient and "not verified against the official record".
 - **Review my list keeps the record and the patient's answers separate.** The record's items are never hidden or rewritten. A medicine the patient stopped still appears, marked "You stopped this" on screen and "[Patient: stopped]" in the PDF, and an allergy marked "Not allergic" stays in the allergy alert with the patient's answer beside it, so a safety-critical item is never silently dropped. The PDF opens with "Reviewed by the patient on [date]" and says these answers are not verified.
 - **Limitations shown to the user:** each search reads up to 3 pages of 100; the app does not check for drug interactions; data is shown as the sandbox recorded it.
-- **What's new:** the sandbox's records end around 2020, so "the last 12 months" of the calendar would be empty. CarryCare instead offers "since I last opened CarryCare" (stored per patient in this browser) the latest 3 or 12 months **of the record**, or all of it, and the note under the menu states the exact date range shown.
+- **What's new:** the sandbox's records end around 2020, so "the last 12 months" of the calendar would be empty. CarryCare instead offers "since I last opened CarryCare" (stored per patient in this browser), the latest 3 or 12 months **of the record**, or all of it, and the note under the menu states the exact date range shown.
 - **Allergies:** a successful search with no allergies says "No known allergies recorded. This doesn't mean you have none, so check with your clinic."; a failed one says "Allergies couldn't be loaded."
 - **Care team:** a failed search says "We couldn't load your care team right now"; no named facilities or clinicians says so; contact details are labelled "as recorded and may be out of date".
 - **Last visit:** a failed Encounter search says "We couldn't load your visits right now"; no visits says "No visits recorded"; a visit with nothing linked says so rather than implying nothing happened.
@@ -123,7 +139,8 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 - **Patient-entered data:** personal and check-in details and the Review my list answers are saved only in the browser's `localStorage`, sent only when the patient includes them in a QR code, and deleted on **Sign out**. Two things are kept after sign-out, neither holding health data: the date CarryCare was last opened for each patient, so What's new can compare on the next visit; and the **People I trust** list (names, roles, dates and each link's management token, never the link itself), so the patient can still withdraw access later.
 - **MRN masking:** the MRN shows only its last 4 characters (`••••6e3c`) until the patient selects **Show**, so it isn't exposed on a shared screen or in a recording; it is never read aloud.
 - **Safe rendering:** every value from the FHIR server is added to the page with `textContent`, never `innerHTML`. No health data goes in URLs or the browser console.
-- **Limitations:** read-only (no create, update or delete), so personal-detail updates and Review my list answers don't change the official record (they travel with the shared summary instead); the review covers medications and allergies, not conditions; sandbox and synthetic data only; no identity verification (a real Kill the Clipboard app verifies identity at IAL2/AAL2); the SMART Health Link uses the public demonstration server `api.vaxx.link`, which supports the manifest flow but not the `U` flag.
+- **Limitations:** read-only (no create, update or delete), so personal-detail updates and Review my list answers don't change the official record. They travel with the shared summary instead, and a clinician needs to review them before adding anything to the EHR. Other limits: the review covers medications and allergies, not conditions; sandbox and synthetic data only; no identity verification (a real Kill the Clipboard app verifies identity at IAL2/AAL2); the SMART Health Link uses the public demonstration server `api.vaxx.link`, which supports the manifest flow but not the `U` flag.
+- **Copyright and trademarks:** the footer shows the copyright year and the HL7, FHIR and LOINC notices (see [Copyright and licenses](#copyright-and-licenses)).
 - **AI assistance:** parts of this app and README were written with an AI assistant (Claude) and reviewed by the author. `prompts/` holds the prompt used for an earlier version.
 
 ## Requirement 6: "Kill the Clipboard" feature
@@ -132,7 +149,7 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 
 **How patients share their information:** the patient chooses which sections to share and how long the link lasts, then shows the QR code at the front desk or copies the link into a clinic's online check-in. The QR code is a SMART Health Link: an encrypted pointer, not the data itself. The clinic scans it, downloads the encrypted file, and gets the record as structured FHIR plus readable PDFs. The patient can stop sharing at any time.
 
-**How it reduces repeated data entry:** the patient types their reason for visit, insurance and emergency contact **once**, in the app, instead of on a paper form at every clinic. With **Review my list** they also reconcile their medications and allergies once (still taking, stopped, taking differently, not allergic, plus anything missing), so the clinic receives a list the patient has already checked instead of asking them to go through it again. Allergies, conditions, medications, vaccines and results come straight from the record, so nobody re-types them. The clinic receives them as FHIR that its EHR can import, so front-desk staff don't re-key a paper form either.
+**How it reduces repeated data entry:** the patient types their reason for visit, insurance and emergency contact **once**, in the app, instead of on a paper form at every clinic. With **Review my list** they also reconcile their medications and allergies once (still taking, stopped, taking differently, not allergic, plus anything missing), so the clinic starts from a list the patient has already checked. A clinician still reviews it before adding anything to the EHR. Allergies, conditions, medications, vaccines and results come straight from the record, so nobody re-types them. The clinic receives them as FHIR that its EHR can import, so front-desk staff don't re-key a paper form either.
 
 **IPS and the CMS spec:** the starter app shared an International Patient Summary (IPS) document. CarryCare now shares the CMS `PatientSharedBundle`, because the Kill the Clipboard spec defines a `collection` Bundle of US Core resources with PDF copies rather than an IPS `document` Bundle. The sections it carries match the IPS sections: allergies, medications, problems, immunizations and results.
 
@@ -160,11 +177,11 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Start page, redirect target and the whole app: summary, What's new, Review my list, caregiver mode, forms, PDFs, check-in pass, sharing. |
+| `index.html` | Start page, redirect target and the whole app, numbered STEP 1 to STEP 8: summary, What's new, Last visit, care team, Review my list, forms, People I trust, caregiver mode, PDFs, check-in pass, sharing and footer. |
 | `launch.html` | Starts patient standalone sign-in with `FHIR.oauth2.authorize()`; supports `?demo=1`, `?patient={id}` and `?picker=1`. |
 | `demo-patients.js` | The demo patient list on the start page. Edit it to change, add or reorder demo patients. |
 | `health.html` | Static hosting check. |
-| `docs/` | Screenshots for this README. |
+| `docs/` | Screenshot for this README. |
 | `prompts/` | An AI prompt used for an earlier version of the app. |
 | `.nojekyll` | Serves files as they are on GitHub Pages. |
 
@@ -192,11 +209,15 @@ sequenceDiagram
   Note over U,F: Review the record
   I->>F: Patient/{id}
   I->>F: Condition, AllergyIntolerance, MedicationRequest, Immunization ?patient=id
+  I->>F: Encounter ?patient=id with _include (clinic, clinician, place)
   I->>F: Observation ?patient=id&category=laboratory,vital-signs&_sort=-date
   F-->>I: Bundles (up to 3 pages each), Medication via medicationReference
   I->>I: Filter current items, latest result per test, flags and trends
 
-  Note over U,I: Fill in forms (saved in this browser only)
+  I->>F: RelatedPerson, Consent ?patient=id
+
+  Note over U,I: Review and forms (saved in this browser only)
+  U->>I: Review my list (optional), Save my review
   U->>I: My personal details, My check-in details, Save
 
   Note over U,C: Check in
@@ -211,6 +232,7 @@ sequenceDiagram
   I-->>U: Check-in pass with QR code and countdown
   C->>V: Scan QR, fetch manifest and encrypted file
   C->>C: Decrypt with key from the link, read FHIR and PDFs
+  C->>C: Clinician reviews the patient's answers before adding any to the EHR
   U->>I: Stop sharing now
   I->>V: DELETE /api/shl/{id}
 ```
@@ -221,5 +243,12 @@ sequenceDiagram
 2. In **Settings → Pages**, choose **Deploy from a branch**, **main**, **/(root)**, and save.
 3. After a minute or two, open `https://<owner>.github.io/<repo>/`.
 4. To change the demo patients, edit `demo-patients.js` (patient ids from https://patient-browser.smarthealthit.org, R4).
+
+## Copyright and licenses
+
+- © 2026 CarryCare.
+- FHIR specification © 2011+ HL7, licensed under Creative Commons CC0 ([FHIR R4 license](https://hl7.org/fhir/R4/license.html)).
+- HL7®, HEALTH LEVEL SEVEN® and FHIR® are trademarks owned by Health Level Seven International, registered with the United States Patent and Trademark Office. Their use here does not constitute endorsement by HL7.
+- LOINC® is a registered United States trademark of Regenstrief Institute, Inc.
 
 References: [SMART App Launch](https://hl7.org/fhir/smart-app-launch/) · [FHIR R4](https://hl7.org/fhir/R4/) · [US Core](https://hl7.org/fhir/us/core/) · [SMART Health Links](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) · [Patient-Shared Health Document (Kill the Clipboard)](https://ktc-spec.github.io/)
