@@ -347,7 +347,7 @@
 
     .disclaimer { font-size: .9rem; color: var(--muted); margin: .5rem 0 0; }
     .site-footer { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; color: var(--muted); font-size: .9rem; }
-    .site-footer p { margin: .2rem 0; }
+    .site-footer p { margin: .2rem 0; } .footer-links { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin: .6rem 0; padding: 0; } .footer-links a { display: inline-block; padding: .35rem 0; } .site-footer .footer-legal { font-size: .82rem; max-width: 75ch; }
 
     .card-only, .print-only { display: none; }
     .write-line { border-bottom: 1px solid #000; display: inline-block; min-width: 14rem; height: 1.2rem; }
@@ -853,8 +853,8 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>CarryCare is a demonstration app built on SMART on FHIR, using synthetic patients from the SMART Health IT sandbox.</p>
-      <p>It shows what's in the record and the details you enter. It isn't a medical device and doesn't replace advice from a healthcare professional.</p>
+      <p>CarryCare is a demonstration app built on the HL7® FHIR® standard (R4) and SMART App Launch, using synthetic patients from the SMART Health IT sandbox.</p>
+      <p>It shows what's in the record and the details you enter. It isn't a medical device and doesn't replace advice from a healthcare professional.</p><ul class="footer-links" aria-label="About CarryCare"><li><a href="./health.html">Health check</a></li><li><a href="https://github.com/AnnRJohn/CarryCare">Source code</a></li><li><a href="https://hl7.org/fhir/R4/license.html">FHIR license</a></li></ul><p><strong>© 2026 CarryCare</strong></p><p class="footer-legal">FHIR specification © 2011+ HL7, licensed under Creative Commons CC0. HL7®, HEALTH LEVEL SEVEN® and FHIR® are trademarks owned by Health Level Seven International, registered with the United States Patent and Trademark Office. Their use here does not constitute endorsement by HL7. LOINC® is a registered United States trademark of Regenstrief Institute, Inc.</p>
     </div>
   </footer>
 
