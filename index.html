@@ -2389,10 +2389,14 @@
     var SOCIAL = {
       smoking: { code: "72166-2", display: "Tobacco smoking status", title: "Smoking status", lower: "smoking status",
         gap: "This doesn't mean you have or haven't smoked, only that your record doesn't say.",
-        choices: [["266919005", "Never smoked", "Never smoked tobacco"], ["8517006", "Used to smoke", "Ex-smoker"], ["77176002", "Smoke now", "Smoker"]] },
+        choices: [["266919005", "Never smoked", "Never smoked tobacco"], ["8517006", "Used to smoke", "Ex-smoker"], ["77176002", "Smoke now", "Smoker"]],
+        plain: { "266919005": "Never smoked", "8517006": "Used to smoke", "77176002": "Smokes now", "449868002": "Smokes every day", "428041000124106": "Smokes some days" },
+        plainText: { "never smoker": "Never smoked", "former smoker": "Used to smoke", "ex-smoker": "Used to smoke", "current every day smoker": "Smokes every day", "current some day smoker": "Smokes some days" } },
       alcohol: { code: "11331-6", display: "History of Alcohol use", title: "Alcohol use", lower: "alcohol use",
         gap: "This doesn't mean you do or don't drink, only that your record doesn't say.",
-        choices: [["105542008", "Don't drink", "Current non-drinker of alcohol"], ["82581004", "Used to drink", "Ex-drinker"], ["219006", "Drink now", "Current drinker of alcohol"]] }
+        choices: [["105542008", "Don't drink", "Current non-drinker of alcohol"], ["82581004", "Used to drink", "Ex-drinker"], ["219006", "Drink now", "Current drinker of alcohol"]],
+        plain: { "105542008": "Doesn't drink", "783261004": "Never drank", "82581004": "Used to drink", "219006": "Drinks now", "228276006": "Drinks occasionally" },
+        plainText: {} }
     };
     // Alcohol questionnaires (such as the AUDIT-C score) aren't shown or interpreted,
     // and are kept out of Recent results so they can't be shared by accident.
@@ -2407,6 +2411,13 @@
       try { saved = JSON.parse(localStorage.getItem(socialKey()) || "null"); } catch (e) { /* ignore */ }
       Object.keys(SOCIAL).forEach(function (k) { if (saved && saved[k] && socialChoice(k, saved[k].code)) out[k] = saved[k]; });
       return out;
+    }
+
+    // The record's entry in the same plain words as the patient's choices. Anything
+    // not in the list is shown exactly as recorded.
+    function socialWords(key, o) {
+      var value = o.valueCodeableConcept || {}, code = (value.coding || []).filter(function (c) { return SOCIAL[key].plain[c.code]; })[0];
+      return (code && SOCIAL[key].plain[code.code]) || SOCIAL[key].plainText[codeText(value).toLowerCase()] || codeText(value);
     }
 
     function setupSocial(pid) {
@@ -2436,10 +2447,10 @@
       var box = el("div", { className: "social-item", attrs: { id: "social-" + key } });
       var when = o && obsDate(o), old = when && Date.now() - timeOf(when) > 365 * 86400000;
       if (app.social.ok || mine) {
-        box.appendChild(el("p", { className: "visit-title" }, [el("span", { className: "visit-k", text: def.title + ": " }), o ? codeText(o.valueCodeableConcept) : app.social.ok ? "Not recorded" : "Couldn't load your record"]));
+        box.appendChild(el("p", { className: "visit-title" }, [el("span", { className: "visit-k", text: def.title + ": " }), o ? socialWords(key, o) : app.social.ok ? "Not recorded" : "Couldn't load your record"]));
       }
-      if (app.social.ok) box.appendChild(el("p", { className: "sub", text: !o ? def.gap : (when ? "Recorded " + fmtDate(when) + (old ? " · Over a year old" : "") : "Date not recorded") +
-        (earlier ? " · Earlier: " + codeText(earlier.valueCodeableConcept) + (obsDate(earlier) ? " (" + fmtDate(obsDate(earlier)) + ")" : "") : "") }));
+      if (app.social.ok) box.appendChild(el("p", { className: "sub", text: !o ? def.gap : (when ? "Recorded " + fmtDate(when) + (socialWords(key, o) !== codeText(o.valueCodeableConcept) ? " as “" + codeText(o.valueCodeableConcept) + "”" : "") + (old ? " · Over a year old" : "") : "Date not recorded") +
+        (earlier ? " · Earlier: " + socialWords(key, earlier) + (obsDate(earlier) ? " (" + fmtDate(obsDate(earlier)) + ")" : "") : "") }));
       if (app.deceased) return box;
       if (mine) box.appendChild(el("p", {}, [el("span", { className: "badge badge-new", text: "You said" }), " " + socialChoice(key, mine.code)[1] + " · " + fmtDate(mine.date)]));
 
