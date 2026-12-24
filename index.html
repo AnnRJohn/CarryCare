@@ -2945,7 +2945,7 @@
       return {
         doc: doc,
         heading: function (text, size) {
-          size = size || 13; ensure(size + 12);
+          size = size || 13; ensure(size + 22);   // keep a heading with its first line
           doc.setFont("helvetica", "bold"); doc.setFontSize(size);
           doc.text(pdfText(text), margin, y); y += size + 6;
         },
