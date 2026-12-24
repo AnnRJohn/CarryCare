@@ -755,7 +755,7 @@
                 <summary>Access history</summary>
                 <ul class="list" id="trusted-log"></ul>
               </details>
-              <p class="hint">This list and its history stay in this browser after you sign out, so you can withdraw access later. They hold names and dates only, not your health information. A clinic may ask for proof before treating someone as your substitute decision-maker.</p>
+              <p class="hint">This list and its history stay in this browser after you sign out, so you can withdraw access later. They hold names and dates only, not your health information. A clinic may ask for proof before treating someone as your substitute decision-maker.</p><details class="trusted-log-wrap" id="activity-wrap"><summary>My activity</summary><ul class="list" id="activity-log"></ul><p class="hint">What you've done in CarryCare in this browser. It lists actions and times only, not your health information, and it's removed when you sign out.</p><button class="btn btn-small" type="button" id="activity-clear">Clear my activity</button></details>
             </section>
 
             <p class="disclaimer">CarryCare helps you check in and prepare for your visit. It doesn't replace medical advice and doesn't check for drug interactions. This demo doesn't verify your identity; a real Kill the Clipboard app verifies it with a high-assurance credential before sharing.</p>
@@ -1120,7 +1120,7 @@
       setupForm("details", pid, recordDetails(app.patient));
       setupForm("intake", pid);
       setupReview();
-      setupTrusted();
+      setupTrusted(); setupActivity();
       renderAllergyAlert(app.data.allergies);
       renderMedications(app.data.medications);
       renderCardContact();
@@ -1255,7 +1255,7 @@
         if (app.activeLink) revokeLink(app.activeLink, true);   // only one active QR at a time
         app.activeLink = { id: made.id, token: made.token, exp: made.exp };
         showShareResult(made.link, chosen, made.noteIncluded, made.exp);
-        status.textContent = "Your QR code is ready.";
+        status.textContent = "Your QR code is ready."; logActivity("Created a QR code that works for " + $("pass-valid").textContent);
       } catch (error) {
         status.textContent = "";
         errorBox.textContent = plainError(error);
@@ -1413,7 +1413,7 @@
           localStorage.removeItem(formKey("intake", app.client.patient.id));
           localStorage.removeItem(formKey("details", app.client.patient.id));
           localStorage.removeItem("carrycare-caregiver-" + app.client.patient.id);   // older versions
-          localStorage.removeItem("carrycare-review-" + app.client.patient.id);
+          localStorage.removeItem("carrycare-review-" + app.client.patient.id); localStorage.removeItem(activityKey());
           localStorage.removeItem("carrycare-questions-" + app.client.patient.id);   // older versions
         }
       } catch (e) { /* storage unavailable */ }
@@ -2546,6 +2546,7 @@
       });
       $("review-save").addEventListener("click", function () {
         var ok = storeReview(), note = $("review-saved");
+        if (ok) logActivity("Saved my review");
         var time = new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
         note.className = "hint save-note " + (ok ? "ok" : "warn");
         note.textContent = ok ? "✓ Review saved in this browser at " + time + ". It's added to what you share when you include medications or allergies."
@@ -2808,7 +2809,7 @@
     function pdfBase64(doc) { return doc.output("datauristring").split(",").pop(); }
 
     $("pdf-btn").addEventListener("click", function () {
-      try { buildSummaryPdf(SECTION_ORDER, { details: readForm("details"), intake: readForm("intake") }).save("CarryCare summary.pdf"); }
+      try { buildSummaryPdf(SECTION_ORDER, { details: readForm("details"), intake: readForm("intake") }).save("CarryCare summary.pdf"); logActivity("Downloaded the PDF summary"); }
       catch (error) { setStatus(plainError(error)); }
     });
 
@@ -2952,6 +2953,7 @@
       if (!app.activeLink) return;
       var link = app.activeLink;
       revokeLink(link, false).then(function () {
+        logActivity("Stopped sharing the QR code");
         endShare("Sharing stopped. This QR code no longer works.");
       }, function () {
         $("share-error").textContent = "Couldn't reach the sharing server to stop the link. It will still stop working when it expires.";
@@ -3011,12 +3013,54 @@
       $("trusted-list").hidden = !app.trusted.people.length;
       $("trusted-empty").hidden = app.trusted.people.length > 0;
       var log = clear($("trusted-log"));
-      if (!app.trusted.log.length) log.appendChild(el("li", { className: "muted", text: "Nothing yet." }));
-      app.trusted.log.forEach(function (e) {
+      logRows(log, app.trusted.log);
+    }
+
+    // One row per entry, newest first, with its date and time.
+    function logRows(ul, entries) {
+      if (!entries.length) ul.appendChild(el("li", { className: "muted", text: "Nothing yet." }));
+      entries.forEach(function (e) {
         var d = new Date(e.t);
-        log.appendChild(el("li", {}, [el("span", { text: e.text }), el("span", { className: "sub", text: fmtDate(e.t) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) })]));
+        ul.appendChild(el("li", {}, [el("span", { text: e.text }), el("span", { className: "sub", text: fmtDate(e.t) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) })]));
       });
     }
+
+    // ------------------------------------------------------------------
+    // My activity: a private list of what the patient did in this browser.
+    // Actions and times only, never health information. Kept in localStorage
+    // (newest 50) until the patient clears it or signs out. Nothing is sent
+    // anywhere. A hospital's own access log would be FHIR AuditEvent, kept by
+    // its server.
+    // ------------------------------------------------------------------
+    function activityKey() { return "carrycare-activity-" + app.client.patient.id; }
+    function loadActivity() {
+      try { var a = JSON.parse(localStorage.getItem(activityKey()) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    }
+    function renderActivity() {
+      var entries = loadActivity();
+      logRows(clear($("activity-log")), entries);
+      $("activity-clear").hidden = !entries.length;
+    }
+    function logActivity(text) {
+      var entries = [{ t: new Date().toISOString(), text: text }].concat(loadActivity()).slice(0, 50);
+      try { localStorage.setItem(activityKey(), JSON.stringify(entries)); } catch (e) { /* storage blocked */ }
+      renderActivity();
+    }
+    function setupActivity() {
+      // Reloading the page isn't a new sign-in: SMART_KEY changes only when one happens.
+      var signIn = app.client.patient.id, seen = "";
+      try {
+        signIn += " " + (sessionStorage.getItem("SMART_KEY") || "");
+        seen = sessionStorage.getItem("carrycare-signin-logged");
+        sessionStorage.setItem("carrycare-signin-logged", signIn);
+      } catch (e) { /* storage blocked */ }
+      if (seen !== signIn) logActivity("Signed in"); else renderActivity();
+    }
+    $("activity-clear").addEventListener("click", function () {
+      try { localStorage.removeItem(activityKey()); } catch (e) { /* storage blocked */ }
+      renderActivity();
+      document.querySelector("#activity-wrap summary").focus();
+    });
 
     function setRoleDefaults() {
       var role = (document.querySelector('input[name="tp-role"]:checked') || {}).value || "caregiver";
