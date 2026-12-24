@@ -47,7 +47,7 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
 - See their **Last visit**: what kind of visit it was, when, how long, the reason, and what the record links to it (conditions, medications, vaccines, tests), so a family member who wasn't in the room can catch up.
 - See their **Care team & clinics**: the facilities and clinicians named on their visits, with address, phone, number of visits and the last visit date.
 - Use **reading aids** in **More**: text size from 100% to 150%, **High contrast**, and **Read summary aloud** (the browser's built-in voice reads the allergies, medications, conditions and last visit).
-- Update **My personal details** (contact details, emergency contact, healthcare provider, preferred pharmacy), filled in from the record where it has them.
+- Update **My personal details** (preferred name, which starts as the name on the record, contact details, emergency contact, healthcare provider, preferred pharmacy), filled in from the record where it has them.
 - Fill in **My check-in details** instead of a paper intake form: reason for visit, symptoms, insurance and questions for the doctor. Medicines and allergies are updated in one place, **Review my list**, so the patient never enters them twice and the clinic never gets two lists that disagree.
 - Choose what to share and create a **check-in pass**: a QR code that works for 15 minutes (front desk), 48 hours (online check-in, with a copy-link button) or 7 days, with **Stop sharing now**.
 - **Download PDF summary**, or **Print emergency card** with allergies, conditions, medications, emergency contact and the QR code.

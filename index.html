@@ -2690,7 +2690,7 @@
     // Patient.telecom (phone, email), Patient.address, Patient.contact[0]
     // (emergency contact) and Patient.generalPractitioner[0] (provider).
     function recordDetails(patient) {
-      var out = {};
+      var out = { preferred: formatName(patient) };   // starts as the name on the record; the patient can change it
       var tel = Array.isArray(patient.telecom) ? patient.telecom : [];
       var phone = tel.filter(function (t) { return t.system === "phone" && t.value; })[0];
       var email = tel.filter(function (t) { return t.system === "email" && t.value; })[0];
