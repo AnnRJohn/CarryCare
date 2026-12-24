@@ -57,7 +57,7 @@ To try other patients, use **Choose a patient to explore** on the start page (ab
   - **My activity**, under People I trust, lists what the patient did in this browser (signed in, saved a review, updated their social history, created or stopped a QR code, downloaded the PDF) with the date and time. It holds no health information, is never sent anywhere, and is removed by **Clear my activity** or **Sign out**.
   - Designed around the consent ideas in Ontario's *Personal Health Information Protection Act* (PHIPA): sharing with family or friends needs the patient's consent, consent can be limited and withdrawn, and a substitute decision-maker can act for a patient who can't. CarryCare is a tool for the patient, not a health information custodian, and the demo does not verify identities or substitute decision-maker authority.
 
-**Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign with section links and reading aids; newest-first results with flags, ranges and trends; current vs. past filtering; medication details with prescribers and a Not taking group; Last visit and a Visit history timeline; smoking and alcohol use; a masked MRN; the two patient forms; the CMS Kill the Clipboard bundle with PDFs; expiring, revocable QR codes; a patient chooser; handling for deceased patients; What's new; People I trust, with consent, limited access and withdrawal; and Review my list, which reconciles medications and allergies with the patient.
+**Changes from the starter app:** the starter was a patient standalone app that listed one patient's problems, allergies, medications, immunizations and the first 20 observations, and created an IPS SMART Health Link with no expiry. This version keeps the patient launch and adds: a full redesign with section links and reading aids; newest-first results with flags, ranges and trends; current vs. past filtering; medication details with prescribers and a Not taking group; Last visit and a Visit history timeline; smoking and alcohol use; a masked MRN; the two patient forms; the CMS Kill the Clipboard bundle with one readable PDF; expiring, revocable QR codes; a patient chooser; handling for deceased patients; What's new; People I trust, with consent, limited access and withdrawal; and Review my list, which reconciles medications and allergies with the patient.
 
 ## Requirement 2: FHIR data retrieval and use
 
@@ -150,7 +150,7 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 
 **Requirement 6: Applicable. This is the app's main purpose.** The patient's check-in pass replaces the paper intake form. It follows the draft *Patient-Shared Health Document via SMART Health Links* spec from the CMS Kill the Clipboard work group (https://ktc-spec.github.io/).
 
-**How patients share their information:** the patient chooses which sections to share and how long the link lasts, then shows the QR code at the front desk or copies the link into a clinic's online check-in. The QR code is a SMART Health Link: an encrypted pointer, not the data itself. The clinic scans it, downloads the encrypted file, and gets the record as structured FHIR plus readable PDFs. The patient can stop sharing at any time.
+**How patients share their information:** the patient chooses which sections to share and how long the link lasts, then shows the QR code at the front desk or copies the link into a clinic's online check-in. The QR code is a SMART Health Link: an encrypted pointer, not the data itself. The clinic scans it, downloads the encrypted file, and gets the record as structured FHIR plus one readable PDF. The patient can stop sharing at any time.
 
 **How it reduces repeated data entry:** the patient types their reason for visit, insurance and emergency contact **once**, in the app, instead of on a paper form at every clinic. With **Review my list** they also reconcile their medications and allergies once (still taking, stopped, taking differently, not allergic, plus anything missing), so the clinic starts from a list the patient has already checked. A clinician still reviews it before adding anything to the EHR. Allergies, conditions, medications, vaccines and results come straight from the record, so nobody re-types them. The clinic receives them as FHIR that its EHR can import, so front-desk staff don't re-key a paper form either.
 
@@ -165,8 +165,8 @@ Flow: `index.html` (start page) → `launch.html` → sandbox approval → redir
 | US Core Condition, MedicationRequest, AllergyIntolerance, Immunization | Included as read from the record, plus Observations (latest per test). |
 | People I trust (consent) | Each person's own bundle also carries a `RelatedPerson` (name, role, relationship) and a `Consent` (`patient-privacy` scope, LOINC `59284-0`, `OPTIN` policy rule, `provision.type` *permit* with the access period, the person as `IRCP` information recipient, `action` *access*, and `class` listing the shared resource types). Both are tagged `PATAST`. They are **shared, not written** to the record: CarryCare stays read-only, and a clinic should verify a substitute decision-maker before recording one. Built by `consentResources()`. |
 | Patient-asserted data | The Review my list answers are added as patient-reported resources tagged `PATAST`: a `MedicationStatement` for each reviewed medicine (`active`, `stopped` or `unknown`, with `informationSource` = the Patient, a note, and `derivedFrom` pointing at the record's `MedicationRequest` in the same bundle) and for each medicine the patient added; an `AllergyIntolerance` with `verificationStatus: refuted` for an allergy marked "Not allergic", and `unconfirmed` for each allergy the patient added. Built by `reviewResources()`. Smoking status or alcohol use the patient reports is a `social-history` Observation (LOINC `72166-2` or `11331-6`, SNOMED CT value) with the Patient as performer, built by `socialResources()`. |
-| `PatientSharedDocumentReference` with a FHIR-rendered PDF (LOINC `60591-5`) | `buildSummaryPdf()` creates a readable PDF of every shared section. |
-| Patient Story PDF (LOINC `51855-5`) | `buildPatientNotePdf()` adds the personal and check-in details when the patient includes them. |
+| `PatientSharedDocumentReference` with a FHIR-rendered PDF (LOINC `60591-5`) | `buildSummaryPdf()` creates one readable PDF of every shared section. The personal and check-in details go at the end, under **Reported by the patient**. |
+| Patient Story PDF (LOINC `51855-5`) | `buildPatientNotePdf()` is sent instead when the patient shares only their forms and no record sections. |
 | Category `patient-shared`, `PATAST` security tag, subject and author = the Patient | Set in `sharedDocument()`. |
 | Patient can revoke the link | **Stop sharing now** (and Sign out) sends `DELETE /api/shl/{id}` in `revokeLink()`. |
 | Ahead-of-time check-in | **Copy link for online check-in** with the 48-hour option. |
@@ -225,7 +225,7 @@ sequenceDiagram
 
   Note over U,C: Check in
   U->>I: Check in now (or choose sections and expiry)
-  I->>J: Build PDFs (60591-5 summary, 51855-5 patient note)
+  I->>J: Build one PDF (60591-5 summary with patient-reported details)
   I->>I: Build PatientSharedBundle (type collection)
   I->>J: CompactEncrypt(Bundle), alg=dir, enc=A256GCM
   J-->>I: JWE (random 32-byte key)
@@ -234,7 +234,7 @@ sequenceDiagram
   I->>V: POST /api/shl/{id}/file, Bearer managementToken, body: JWE
   I-->>U: Check-in pass with QR code and countdown
   C->>V: Scan QR, fetch manifest and encrypted file
-  C->>C: Decrypt with key from the link, read FHIR and PDFs
+  C->>C: Decrypt with key from the link, read FHIR and PDF
   C->>C: Clinician reviews the patient's answers before adding any to the EHR
   U->>I: Stop sharing now
   I->>V: DELETE /api/shl/{id}
