@@ -231,7 +231,7 @@
     details summary { cursor: pointer; color: var(--lagoon); padding: .3rem 0; }
     .error-text { color: var(--danger); font-weight: 700; }
 
-    /* What's new, caregiver mode */
+    /* What's new */
     .whatsnew-head { align-items: flex-end; flex-wrap: wrap; }
     .whatsnew-head .field { flex: 0 1 20rem; min-width: 0; max-width: 100%; }
     .whatsnew-head select { max-width: 100%; }
@@ -284,13 +284,6 @@
     #allergy-alert + .edit-prompt { margin: 0 0 1rem; }
     .btn-small { min-height: 38px; padding: .25rem .8rem; font-size: .92rem; }
     .allergy-you { font-weight: 400; }
-    .caregiver-line { margin: .5rem 0 0; }
-    .band-link { font: inherit; font-size: .95rem; background: none; border: 0; padding: 0; color: var(--on-spruce-muted); text-decoration: underline; cursor: pointer; }
-    .band-link:hover { color: var(--on-spruce); }
-    .caregiver-banner { margin-top: 1rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem 1rem; flex-wrap: wrap; background: var(--pollen); color: var(--pollen-ink); border-radius: var(--r-panel); padding: .6rem .9rem; font-weight: 700; }
-    .caregiver-banner .btn-quiet { color: var(--pollen-ink); border-color: var(--pollen-ink); min-height: 38px; padding: .3rem .8rem; }
-    .caregiver-panel { margin-bottom: 1rem; }
-    .pass-by { grid-column: 1 / -1; font-size: .9rem; color: var(--muted); margin-top: .35rem; }
 
     /* Forms */
     label { font-weight: 700; }
@@ -515,12 +508,7 @@
             <div>
               <h1 id="record-title">Health summary</h1>
               <ul class="facts" id="identity-facts"></ul>
-              <p class="caregiver-line no-print"><button class="band-link" type="button" id="caregiver-open">Managing this record for someone else?</button></p>
             </div>
-          </div>
-          <div class="caregiver-banner" id="caregiver-banner" role="note" hidden>
-            <span id="caregiver-text"></span>
-            <button class="btn btn-quiet no-print" type="button" id="cg-stop">Stop caregiver mode</button>
           </div>
           <ul class="tiles not-card" id="tiles" aria-label="Summary counts"></ul>
         </div>
@@ -532,21 +520,6 @@
         <!-- Shown only when Patient.deceasedBoolean or Patient.deceasedDateTime says the patient has died -->
         <div id="deceased-notice" class="alert alert-neutral deceased-notice" role="note" hidden></div>
         <!-- Allergies are the most safety-critical item, so they sit above everything else -->
-        <!-- Caregiver mode: who is managing the record -->
-        <section class="section no-print caregiver-panel" id="caregiver-panel" aria-labelledby="cg-title" hidden>
-          <h2 id="cg-title">Caregiver mode</h2>
-          <p class="hint">Use this if you're a parent, guardian or legal representative managing this record for someone else. CarryCare labels what you share so the clinic knows a caregiver sent it. It's saved only in this browser and removed when you sign out.</p>
-          <div class="field-row">
-            <div class="field"><label for="cg-name">Your name</label><input id="cg-name" type="text" autocomplete="off"></div>
-            <div class="field"><label for="cg-relationship">Your relationship</label><input id="cg-relationship" type="text" autocomplete="off" placeholder="For example: Daughter, Parent, Legal guardian"></div>
-          </div>
-          <div class="intake-actions">
-            <button class="btn btn-primary" type="button" id="cg-start">Start caregiver mode</button>
-            <button class="btn" type="button" id="cg-cancel">Cancel</button>
-          </div>
-          <p class="error-text" id="cg-error" role="alert"></p>
-        </section>
-
         <div id="allergy-alert" class="alert alert-neutral" role="note"></div>
         <p class="edit-prompt no-print" data-review-prompt><button class="btn btn-small" type="button" data-open-review="review-allergies">Something not right? Update my allergies</button></p>
 
@@ -798,7 +771,6 @@
               <div class="pass-who">
                 <span class="k">Patient</span><span class="k">Valid for</span>
                 <span class="v" id="pass-name">You</span><span class="v" id="pass-valid">15 min</span>
-                <span class="pass-by" id="pass-by" hidden>Shared by <strong id="pass-by-name"></strong>, caregiver</span>
               </div>
               <div class="pass-perf" aria-hidden="true"><span></span></div>
               <div class="pass-body">
@@ -1145,8 +1117,6 @@
       setupWhatsNew(pid);
 
       // What the patient adds: forms, review and people they trust.
-      app.caregiver = loadCaregiver();
-      applyCaregiver();
       setupForm("details", pid, recordDetails(app.patient));
       setupForm("intake", pid);
       setupReview();
@@ -1216,7 +1186,7 @@
     // record's own entries so a clinic system can match them up.
     function reviewResources(key, urlFor) {
       var r = app.review, out = [], when = r.updated || new Date().toISOString(), patient = { reference: "Patient/" + app.patient.id };
-      var who = app.caregiver ? "caregiver " + caregiverText() : "the patient";
+      var who = "the patient";   // named in the notes below
       if (key === "medications") {
         app.data.medications.current.forEach(function (m) {
           var a = r.meds[itemId(m)];
@@ -1358,7 +1328,7 @@
       });
       if (dataKeys.length) {
         entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "60591-5", "Patient summary Document",
-          "Health summary from " + APP_NAME + (app.caregiver ? ", shared by caregiver " + caregiverText() : ""), pdfBase64(buildSummaryPdf(dataKeys))) });
+          "Health summary from " + APP_NAME, pdfBase64(buildSummaryPdf(dataKeys))) });
       }
       // Patient-written forms go in one Patient Note PDF.
       var parts = {}, noteIncluded = [];
@@ -1368,7 +1338,7 @@
       });
       if (noteIncluded.length) {
         entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "51855-5", "Patient Note",
-          app.caregiver ? "Details reported by caregiver " + caregiverText() : "Details reported by the patient", pdfBase64(buildPatientNotePdf(parts))) });
+          "Details reported by the patient", pdfBase64(buildPatientNotePdf(parts))) });
       }
       if (extra) extra(patientUrl).forEach(function (e) { entries.push(e); });
       var json = JSON.stringify({ resourceType: "Bundle", type: "collection", timestamp: new Date().toISOString(), entry: entries });
@@ -1407,7 +1377,7 @@
           category: [{ coding: [{ system: "http://loinc.org", code: "59284-0", display: "Patient Consent" }] }],
           patient: { reference: patientUrl }, dateTime: person.grantedAt, performer: [{ reference: patientUrl }],
           policyRule: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ActCode", code: "OPTIN", display: "opt-in" }],
-            text: "Express consent given by " + (app.caregiver ? "caregiver " + caregiverText() : "the patient") + " in " + APP_NAME + ". It can be withdrawn at any time." },
+            text: "Express consent given by the patient in " + APP_NAME + ". It can be withdrawn at any time." },
           provision: { type: "permit", period: { start: person.grantedAt, end: new Date(person.exp * 1000).toISOString() },
             actor: [{ role: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ParticipationType", code: "IRCP", display: "information recipient" }] }, reference: { reference: rpUrl } }],
             action: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/consentaction", code: "access", display: "Access" }] }],
@@ -1442,7 +1412,7 @@
         if (app.client && app.client.patient.id) {
           localStorage.removeItem(formKey("intake", app.client.patient.id));
           localStorage.removeItem(formKey("details", app.client.patient.id));
-          localStorage.removeItem("carrycare-caregiver-" + app.client.patient.id);
+          localStorage.removeItem("carrycare-caregiver-" + app.client.patient.id);   // older versions
           localStorage.removeItem("carrycare-review-" + app.client.patient.id);
           localStorage.removeItem("carrycare-questions-" + app.client.patient.id);   // older versions
         }
@@ -1769,49 +1739,6 @@
     }
 
     // ------------------------------------------------------------------
-    // Caregiver mode: a parent, guardian or legal representative manages the
-    // record for someone else. It labels the pass, PDFs and shared files so
-    // the clinic knows a caregiver sent them. Saved in this browser only.
-    // ------------------------------------------------------------------
-    function caregiverKey() { return "carrycare-caregiver-" + app.client.patient.id; }
-    function loadCaregiver() {
-      try { var c = JSON.parse(localStorage.getItem(caregiverKey()) || "null"); return c && c.name ? c : null; } catch (e) { return null; }
-    }
-    function caregiverText() { return app.caregiver ? app.caregiver.name + (app.caregiver.relationship ? " (" + app.caregiver.relationship + ")" : "") : ""; }
-
-    function applyCaregiver() {
-      var on = !!app.caregiver, who = formatName(app.patient) || "this person";
-      $("caregiver-banner").hidden = !on;
-      $("caregiver-open").hidden = on || !!app.deceased;
-      $("pass-by").hidden = !on;
-      if (on) {
-        $("caregiver-text").textContent = "Caregiver mode: " + caregiverText() + " is managing " + who + "'s record.";
-        $("pass-by-name").textContent = caregiverText();
-      }
-    }
-
-    $("caregiver-open").addEventListener("click", function () {
-      $("caregiver-panel").hidden = false;
-      $("cg-name").focus();
-    });
-    $("cg-cancel").addEventListener("click", function () { $("caregiver-panel").hidden = true; $("cg-error").textContent = ""; });
-    $("cg-start").addEventListener("click", function () {
-      var name = $("cg-name").value.trim(), rel = $("cg-relationship").value.trim();
-      if (!name) { $("cg-error").textContent = "Enter your name."; $("cg-name").focus(); return; }
-      app.caregiver = { name: name.slice(0, 80), relationship: rel.slice(0, 60) };
-      try { localStorage.setItem(caregiverKey(), JSON.stringify(app.caregiver)); } catch (e) { /* storage blocked */ }
-      $("caregiver-panel").hidden = true; $("cg-error").textContent = "";
-      applyCaregiver();
-      setStatus("Caregiver mode is on.");
-    });
-    $("cg-stop").addEventListener("click", function () {
-      app.caregiver = null;
-      try { localStorage.removeItem(caregiverKey()); } catch (e) { /* storage blocked */ }
-      applyCaregiver();
-      setStatus("Caregiver mode is off.");
-    });
-
-    // ------------------------------------------------------------------
     // Helpers for STEP 4: medicine names, doses, prescribers, test names and values.
     // ------------------------------------------------------------------
 
@@ -2046,7 +1973,7 @@
       $("conditions-title").textContent = "Conditions as last recorded";
       $("medications-title").textContent = "Medications as last recorded";
       $("visit-title").textContent = "Last recorded visit";
-      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "caregiver-open", "caregiver-panel", "review-section", "trusted-section"].forEach(function (id) { $(id).hidden = true; });
+      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "review-section", "trusted-section"].forEach(function (id) { $(id).hidden = true; });
       document.querySelectorAll("[data-review-prompt]").forEach(function (n) { n.hidden = true; });
     }
 
@@ -2816,7 +2743,6 @@
       else if (age) who += " (" + age + ")";
       p.line(who, { bold: true });
       if (died) p.line("This person has died. Medications and conditions are shown as they were last recorded and may not have been updated.", { size: 9.5 });
-      if (app.caregiver) p.line("Prepared by caregiver " + caregiverText() + ", on behalf of the patient.", { size: 9.5, bold: true });
       p.line("Prepared " + new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) +
         " with " + APP_NAME + ". Synthetic sandbox data, not for clinical use.", { size: 9 });
       p.gap(6);
@@ -2846,7 +2772,7 @@
       pdfHeader(p, "Health summary");
       var reviewed = !app.deceased && reviewHasContent() && (has("allergies") || has("medications"));
       if (reviewed) {
-        p.line("Reviewed by " + (app.caregiver ? "caregiver " + caregiverText() : "the patient") + " on " + fmtDate(app.review.updated || new Date().toISOString()) +
+        p.line("Reviewed by the patient on " + fmtDate(app.review.updated || new Date().toISOString()) +
           ". Items marked [Patient: ...] or (added by patient) are patient-reported and not verified against the official record.", { size: 9.5, bold: true });
         p.gap(4);
       }
@@ -2967,8 +2893,7 @@
       var labels = chosen.filter(function (k) { return (k !== "intake" && k !== "details") || noteIncluded.indexOf(k) >= 0; }).map(function (k) { return SECTION_LABELS[k]; });
       var withReview = reviewHasContent() && (chosen.indexOf("medications") >= 0 || chosen.indexOf("allergies") >= 0);
       $("share-summary").textContent = "Sharing: " + labels.join(", ") + ". " + (withReview ? "Your review of medications and allergies is included. " : "") +
-        "Show this code at the front desk, or copy the link into the clinic's online check-in. Anyone who has the code or link can open it until it expires." +
-        (app.caregiver ? " Shared by " + caregiverText() + " as caregiver." : "");
+        "Show this code at the front desk, or copy the link into the clinic's online check-in. Anyone who has the code or link can open it until it expires.";
       $("copy-btn").textContent = "Copy link for online check-in";
       var holder = clear($("qr"));
       holder.hidden = false;
