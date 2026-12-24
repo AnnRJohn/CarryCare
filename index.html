@@ -135,7 +135,7 @@
     .visit-list dt { font-weight: 700; }
     .visit-list dd { margin: .1rem 0 0; }
     .care-item { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-    .care-item .badge { margin-left: 0; flex: none; } .tl-year { margin: 1.1rem 0 .5rem; font-size: 1.05rem; } .tl { list-style: none; margin: 0 0 0 .45rem; padding: 0; border-left: 2px solid var(--line); } .tl > li { position: relative; padding: 0 0 1.1rem 1.35rem; } .tl > li::before { content: ""; position: absolute; left: -7px; top: .45rem; width: 12px; height: 12px; border-radius: 50%; background: var(--lagoon); box-shadow: 0 0 0 3px var(--paper); } .tl > li.tl-urgent::before { border-radius: 2px; background: var(--danger); } .tl-date { display: block; font-weight: 700; color: var(--lagoon); font-size: .95rem; } .tl .badge { margin-left: .25rem; } #history-body > .btn { margin-top: .6rem; } .tl-people { margin-top: .75rem; } #social-body .badge { margin-left: 0; } .social-edit .btn { margin-top: .6rem; } .social-item + .social-item { border-top: 1px solid var(--line); margin-top: .9rem; padding-top: .9rem; }
+    .care-item .badge { margin-left: 0; flex: none; } .tl-year { margin: 1.1rem 0 .5rem; font-size: 1.05rem; } .tl { list-style: none; margin: 0 0 0 .45rem; padding: 0; border-left: 2px solid var(--line); } .tl > li { position: relative; padding: 0 0 1.1rem 1.35rem; } .tl > li::before { content: ""; position: absolute; left: -7px; top: .45rem; width: 12px; height: 12px; border-radius: 50%; background: var(--lagoon); box-shadow: 0 0 0 3px var(--paper); } .tl > li.tl-urgent::before { border-radius: 2px; background: var(--danger); } .tl-date { display: block; font-weight: 700; color: var(--lagoon); font-size: .95rem; } .tl .badge { margin-left: .25rem; } #history-body > .btn { margin-top: .6rem; } .tl-people { margin-top: .75rem; } #social-body .badge { margin-left: 0; } .social-edit .btn { margin-top: .6rem; } .checkin-part { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); } .checkin-part h3 { font-size: 1.1rem; } .review-summary { margin: .5rem 0 1rem; padding: .75rem .9rem; border-radius: var(--r-control); background: var(--paper-2); border: 1px solid var(--line); } .review-summary h4 { margin: 0; line-height: 1.3; } .review-summary ul { margin: .4rem 0 .6rem; padding-left: 1.2rem; } .review-summary p { margin: .4rem 0 .6rem; } .social-item + .social-item { border-top: 1px solid var(--line); margin-top: .9rem; padding-top: .9rem; }
 
     /* ---------------- Landing (signed out) ---------------- */
     .landing { padding: 2.5rem 0 3rem; }
@@ -408,8 +408,8 @@
           <a href="#summary">Summary</a>
           <a href="#whatsnew-section">What's new</a>
           <a href="#review-section">Review</a>
-          <a href="#details-section">My details</a>
           <a href="#intake-section">Check-in form</a>
+          <a href="#details-section">My details</a>
           <a href="#share-section">Check-in pass</a>
         </nav>
         <button class="btn btn-pollen" type="button" id="checkin-btn">Check in now</button>
@@ -536,8 +536,8 @@
             <li><a href="#immunizations-section">Vaccines</a></li>
             <li><a href="#history-section">Visit history</a></li>
             <li><a href="#review-section">Review my list</a></li>
-            <li><a href="#details-section">My details</a></li>
             <li><a href="#intake-section">Check-in form</a></li>
+            <li><a href="#details-section">My details</a></li>
             <li><a href="#trusted-section">People I trust</a></li>
             <li><a href="#share-section">Check-in pass</a></li>
           </ul>
@@ -587,20 +587,20 @@
             </section>
 
             <!-- Review my list: the patient confirms or corrects medications and allergies -->
-            <section class="section not-card no-print" id="review-section" aria-labelledby="review-title">
-              <div class="section-head"><h2 id="review-title">Review my list</h2><span class="badge badge-neutral" id="review-progress" hidden></span></div>
+            <section class="section not-card no-print" id="visit-prep" aria-labelledby="visit-prep-title"><h2 id="visit-prep-title">My check-in</h2><p class="hint">Two short steps before your visit. What you change in step 1 is filled in for you in step 2.</p><div class="checkin-part" id="review-section" role="group" aria-labelledby="review-title">
+              <div class="section-head"><h3 id="review-title">Step 1: Review my list</h3><span class="badge badge-neutral" id="review-progress" hidden></span></div>
               <p class="hint">Use this only if something in your medications or allergies is wrong, out of date or missing. If your list looks right, you can skip it.</p>
               <button class="btn" type="button" id="review-open" aria-expanded="false" aria-controls="review-panel">Make a change</button>
               <div id="review-panel" hidden>
               <p class="hint">Answer only for the items you want to change or confirm. Your answers travel with what you share, labelled as reported by you. CarryCare is a standalone app, so nothing you enter here goes into your clinic's health record (EHR) by itself. A clinician needs to review it first and decide what to add. Answers are saved in this browser and removed when you sign out.</p>
-              <h3 class="review-h">Medications</h3>
+              <h4 class="review-h">Medications</h4>
               <div id="review-meds"></div>
               <ul class="list added-list" id="review-meds-added" hidden></ul>
               <div class="review-add">
                 <div class="field"><label for="review-new-med">Tell your clinic about a medicine you take that isn't listed</label><input id="review-new-med" type="text" maxlength="200" placeholder="For example: Vitamin D 1000 IU daily"></div>
                 <button class="btn" type="button" id="review-add-med">Add medicine</button>
               </div>
-              <h3 class="review-h">Allergies</h3>
+              <h4 class="review-h">Allergies</h4>
               <div id="review-allergies"></div>
               <ul class="list added-list" id="review-allergies-added" hidden></ul>
               <div class="review-add">
@@ -613,7 +613,40 @@
                 <p class="hint save-note" id="review-saved" role="status"></p>
               </div>
               </div>
-            </section>
+            </div>
+
+            <!-- Digital check-in: replaces the paper intake form on the clipboard -->
+            <div class="checkin-part" id="intake-section" role="group" aria-labelledby="intake-title">
+              <h3 id="intake-title">Step 2: My check-in details</h3>
+              <p class="hint" id="intake-hint">This replaces the paper intake form. It's saved only in this browser, sent only when you include it in a QR code, and removed when you sign out.</p>
+              <div class="review-summary" role="group" aria-labelledby="review-summary-title"><h4 id="review-summary-title">Changes to my medicines and allergies <span class="hint">(filled in from step 1)</span></h4><div id="review-summary"></div><button class="btn btn-small" type="button" data-open-review="review-meds">Change these in step 1</button></div>
+              <div class="intake-grid">
+                <div class="field full">
+                  <label for="intake-reason">Reason for visit</label>
+                  <input id="intake-reason" type="text" autocomplete="off" placeholder="For example: Follow-up for blood pressure">
+                </div>
+                <div class="field full">
+                  <label for="intake-symptoms">Symptoms and how long you've had them</label>
+                  <textarea id="intake-symptoms" rows="3"></textarea>
+                </div>
+                <fieldset class="full">
+                  <legend>Insurance <span class="hint">(as printed on your card)</span></legend>
+                  <div class="field-row">
+                    <div class="field"><label for="intake-plan">Plan name</label><input id="intake-plan" type="text" autocomplete="off"></div>
+                    <div class="field"><label for="intake-member">Member ID</label><input id="intake-member" type="text" autocomplete="off" spellcheck="false"></div>
+                    <div class="field"><label for="intake-group">Group number</label><input id="intake-group" type="text" autocomplete="off" spellcheck="false"></div>
+                  </div>
+                </fieldset>
+                <div class="field full">
+                  <label for="intake-questions">Questions for my doctor</label>
+                  <textarea id="intake-questions" rows="3" placeholder="For example: Is my blood pressure medication still right for me?"></textarea>
+                </div>
+              </div>
+              <div class="intake-actions">
+                <button class="btn btn-primary" type="button" id="intake-save">Save check-in details</button>
+                <p class="hint save-note" id="intake-saved" role="status" aria-live="polite"></p>
+              </div>
+            </div></section>
 
             <section class="section card-only" aria-label="Emergency contact">
               <p>Emergency contact: <span id="card-ec"><span class="write-line"></span></span></p>
@@ -652,39 +685,6 @@
               <div class="intake-actions">
                 <button class="btn btn-primary" type="button" id="details-save">Save personal details</button>
                 <p class="hint save-note" id="details-saved" role="status" aria-live="polite"></p>
-              </div>
-            </section>
-
-            <!-- Digital check-in: replaces the paper intake form on the clipboard -->
-            <section class="section not-card no-print" id="intake-section" aria-labelledby="intake-title">
-              <h2 id="intake-title">My check-in details</h2>
-              <p class="hint" id="intake-hint">This replaces the paper intake form. It's saved only in this browser, sent only when you include it in a QR code, and removed when you sign out.</p>
-              <p class="hint intake-pointer">To tell your clinic about medicines or allergies, use <a href="#review-section">Review my list</a>. Your answers there are included when you share medications or allergies.</p>
-              <div class="intake-grid">
-                <div class="field full">
-                  <label for="intake-reason">Reason for visit</label>
-                  <input id="intake-reason" type="text" autocomplete="off" placeholder="For example: Follow-up for blood pressure">
-                </div>
-                <div class="field full">
-                  <label for="intake-symptoms">Symptoms and how long you've had them</label>
-                  <textarea id="intake-symptoms" rows="3"></textarea>
-                </div>
-                <fieldset class="full">
-                  <legend>Insurance <span class="hint">(as printed on your card)</span></legend>
-                  <div class="field-row">
-                    <div class="field"><label for="intake-plan">Plan name</label><input id="intake-plan" type="text" autocomplete="off"></div>
-                    <div class="field"><label for="intake-member">Member ID</label><input id="intake-member" type="text" autocomplete="off" spellcheck="false"></div>
-                    <div class="field"><label for="intake-group">Group number</label><input id="intake-group" type="text" autocomplete="off" spellcheck="false"></div>
-                  </div>
-                </fieldset>
-                <div class="field full">
-                  <label for="intake-questions">Questions for my doctor</label>
-                  <textarea id="intake-questions" rows="3" placeholder="For example: Is my blood pressure medication still right for me?"></textarea>
-                </div>
-              </div>
-              <div class="intake-actions">
-                <button class="btn btn-primary" type="button" id="intake-save">Save check-in details</button>
-                <p class="hint save-note" id="intake-saved" role="status" aria-live="polite"></p>
               </div>
             </section>
 
@@ -1334,7 +1334,7 @@
       var parts = {}, noteIncluded = [];
       ["details", "intake"].forEach(function (name) {
         var values = readForm(name);
-        if (chosen.indexOf(name) >= 0 && formHasContent(name, values)) { parts[name] = values; noteIncluded.push(name); }
+        if (chosen.indexOf(name) >= 0 && formHasContent(name, values)) { parts[name] = values; noteIncluded.push(name); if (name === "intake") parts.changes = reviewChanges(chosen); }
       });
       if (noteIncluded.length) {
         entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "51855-5", "Patient Note",
@@ -1973,7 +1973,7 @@
       $("conditions-title").textContent = "Conditions as last recorded";
       $("medications-title").textContent = "Medications as last recorded";
       $("visit-title").textContent = "Last recorded visit";
-      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "review-section", "trusted-section"].forEach(function (id) { $(id).hidden = true; });
+      ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "review-section", "visit-prep", "trusted-section"].forEach(function (id) { $(id).hidden = true; });
       document.querySelectorAll("[data-review-prompt]").forEach(function (n) { n.hidden = true; });
     }
 
@@ -2585,6 +2585,7 @@
 
     function storeReview() {
       app.review.updated = new Date().toISOString();
+      renderReviewSummary();
       try { localStorage.setItem(reviewKey(), JSON.stringify(app.review)); return true; } catch (e) { return false; }
     }
 
@@ -2672,6 +2673,40 @@
       addedList("review-meds-added", app.review.addedMeds, function (i) { app.review.addedMeds.splice(i, 1); reviewChanged(true); });
       addedList("review-allergies-added", app.review.addedAllergies, function (i) { app.review.addedAllergies.splice(i, 1); reviewChanged(true); });
       reviewProgress();
+      renderReviewSummary();
+    }
+
+    // Step 2 fills itself in from step 1, so the patient never types a change twice
+    // and there is only one place to edit it. Confirmed items are counted, not listed.
+    // sections: which of "medications" and "allergies" to include.
+    function reviewChanges(sections) {
+      var r = app.review, out = [];
+      if (!r) return out;
+      var collect = function (items, answers, same, words, one, many) {
+        var kept = 0;
+        items.forEach(function (i) {
+          var a = answers[itemId(i)];
+          if (!a) return;
+          if (a.status === same) { kept += 1; return; }
+          out.push(i.name + ": " + words[a.status] + (a.status === "changed" && a.note ? " (" + a.note + ")" : ""));
+        });
+        if (kept) out.push(kept + " " + (kept === 1 ? one : many));
+      };
+      if (sections.indexOf("medications") >= 0) {
+        r.addedMeds.forEach(function (t) { out.push("Also taking: " + t); });
+        collect(app.data.medications.current, r.meds, "taking", { changed: "taking differently", stopped: "stopped", unsure: "not sure" }, "medicine confirmed as still taking", "medicines confirmed as still taking");
+      }
+      if (sections.indexOf("allergies") >= 0) {
+        r.addedAllergies.forEach(function (t) { out.push("Also allergic to: " + t); });
+        collect(app.data.allergies.current, r.allergies, "confirmed", { refuted: "not allergic", unsure: "not sure" }, "allergy confirmed", "allergies confirmed");
+      }
+      return out;
+    }
+    function renderReviewSummary() {
+      var box = clear($("review-summary")), changes = reviewChanges(["medications", "allergies"]);
+      if (!changes.length) { box.appendChild(el("p", { className: "hint", text: "No changes yet. If something is wrong or missing, change it in step 1 and it appears here." })); return; }
+      box.appendChild(el("ul", {}, changes.map(function (t) { return el("li", { text: t }); })));
+      box.appendChild(el("p", { className: "hint", text: "Shared when Medications or Allergies is ticked under What to share." }));
     }
 
     // Called after any answer: saves, updates the record lists and the share hint.
@@ -2943,6 +2978,7 @@
     function pdfPatientForms(p, parts) {
       if (parts.details && formHasContent("details", parts.details)) { p.gap(6); p.heading("My personal details", 14); pdfForm(p, "details", parts.details); }
       if (parts.intake && formHasContent("intake", parts.intake)) { p.gap(6); p.heading("My check-in details", 14); pdfForm(p, "intake", parts.intake); }
+      if (parts.changes && parts.changes.length) { p.heading("Changes to my medicines and allergies", 11); parts.changes.forEach(function (t) { p.line("-  " + t); }); p.gap(4); }
     }
 
     // Readable PDF of the chosen record sections (CMS "FHIR-rendered PDF", LOINC 60591-5).
