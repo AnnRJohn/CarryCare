@@ -1303,8 +1303,8 @@
     }
 
     // Builds the CMS PatientSharedBundle: a "collection" Bundle with the Patient,
-    // the chosen US Core resources from the record, a readable PDF of them, and
-    // (if chosen and filled in) the patient's check-in note as a second PDF.
+    // the chosen US Core resources from the record, and one readable PDF of them
+    // that ends with the patient's own details and check-in form, if chosen.
     function buildSharedBundle(chosen, extra) {
       var patientUrl = "urn:uuid:" + uuid();
       var entries = [{ fullUrl: patientUrl, resource: JSON.parse(JSON.stringify(app.patient)) }];
@@ -1326,17 +1326,16 @@
         // The patient's review of this section, as patient-reported resources.
         if (!app.deceased && app.review) reviewResources(key, urlFor).forEach(function (res) { entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: res }); });
       });
-      if (dataKeys.length) {
-        entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "60591-5", "Patient summary Document",
-          "Health summary from " + APP_NAME, pdfBase64(buildSummaryPdf(dataKeys))) });
-      }
-      // Patient-written forms go in one Patient Note PDF.
+      // Patient-written forms go at the end of the summary, so the clinic opens one PDF.
       var parts = {}, noteIncluded = [];
       ["details", "intake"].forEach(function (name) {
         var values = readForm(name);
         if (chosen.indexOf(name) >= 0 && formHasContent(name, values)) { parts[name] = values; noteIncluded.push(name); if (name === "intake") parts.changes = reviewChanges(chosen); }
       });
-      if (noteIncluded.length) {
+      if (dataKeys.length) {
+        entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "60591-5", "Patient summary Document",
+          "Health summary from " + APP_NAME, pdfBase64(buildSummaryPdf(dataKeys, parts))) });
+      } else if (noteIncluded.length) {   // forms only, no record sections chosen
         entries.push({ fullUrl: "urn:uuid:" + uuid(), resource: sharedDocument(patientUrl, "51855-5", "Patient Note",
           "Details reported by the patient", pdfBase64(buildPatientNotePdf(parts))) });
       }
@@ -2946,7 +2945,7 @@
       return {
         doc: doc,
         heading: function (text, size) {
-          size = size || 13; ensure(size + 12);
+          size = size || 13; ensure(size + 22);   // keep a heading with its first line
           doc.setFont("helvetica", "bold"); doc.setFontSize(size);
           doc.text(pdfText(text), margin, y); y += size + 6;
         },
@@ -2993,7 +2992,7 @@
     }
 
     // Readable PDF of the chosen record sections (CMS "FHIR-rendered PDF", LOINC 60591-5).
-    // Pass parts ({ details, intake }) to add the patient's forms at the end (used for Download PDF).
+    // Pass parts ({ details, intake }) to add the patient's forms at the end, labelled as patient-reported.
     function buildSummaryPdf(chosen, parts) {
       var d = app.data, p = newPdf(), has = function (k) { return chosen.indexOf(k) >= 0; };
       pdfHeader(p, "Health summary");
@@ -3020,11 +3019,15 @@
         d.results.ok ? "No recent results recorded." : "Results could not be loaded.");
       var social = Object.keys(SOCIAL).filter(has);
       if (social.length) pdfList(p, "Social history", social.map(socialLine), function (t) { return t; });
-      if (parts) pdfPatientForms(p, parts);
+      if (parts && ["details", "intake"].some(function (n) { return parts[n] && formHasContent(n, parts[n]); })) {
+        p.gap(6); p.heading("Reported by the patient", 14);
+        p.line("Written by the patient in place of paper forms. Not verified against the official record.", { size: 9.5, bold: true });
+        pdfPatientForms(p, parts);
+      }
       return p.doc;
     }
 
-    // Patient-written note (CMS "Patient Story PDF", LOINC 51855-5) with the
+    // Used when only the forms are shared: a patient-written note (CMS "Patient Story PDF", LOINC 51855-5) with the
     // personal details and/or check-in details the patient chose to share.
     function buildPatientNotePdf(parts) {
       var p = newPdf();
