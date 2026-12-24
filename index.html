@@ -135,7 +135,7 @@
     .visit-list dt { font-weight: 700; }
     .visit-list dd { margin: .1rem 0 0; }
     .care-item { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-    .care-item .badge { margin-left: 0; flex: none; }
+    .care-item .badge { margin-left: 0; flex: none; } .tl-year { margin: 1.1rem 0 .5rem; font-size: 1.05rem; } .tl { list-style: none; margin: 0 0 0 .45rem; padding: 0; border-left: 2px solid var(--line); } .tl > li { position: relative; padding: 0 0 1.1rem 1.35rem; } .tl > li::before { content: ""; position: absolute; left: -7px; top: .45rem; width: 12px; height: 12px; border-radius: 50%; background: var(--lagoon); box-shadow: 0 0 0 3px var(--paper); } .tl > li.tl-urgent::before { border-radius: 2px; background: var(--danger); } .tl-date { display: block; font-weight: 700; color: var(--lagoon); font-size: .95rem; } .tl .badge { margin-left: .25rem; } #history-body > .btn { margin-top: .6rem; } .tl-people { margin-top: .75rem; }
 
     /* ---------------- Landing (signed out) ---------------- */
     .landing { padding: 2.5rem 0 3rem; }
@@ -534,7 +534,7 @@
             <li><a href="#conditions-section">Conditions</a></li>
             <li><a href="#medications-section">Medications</a></li>
             <li><a href="#immunizations-section">Vaccines</a></li>
-            <li><a href="#care-section">Care team</a></li>
+            <li><a href="#history-section">Visit history</a></li>
             <li><a href="#review-section">Review my list</a></li>
             <li><a href="#details-section">My details</a></li>
             <li><a href="#intake-section">Check-in form</a></li>
@@ -581,9 +581,9 @@
               <div id="immunizations-body"></div>
             </section>
 
-            <section class="section" id="care-section" aria-labelledby="care-title">
-              <h2 id="care-title">Care team &amp; clinics</h2>
-              <div id="care-body"></div>
+            <section class="section" id="history-section" aria-labelledby="history-title">
+              <h2 id="history-title">Visit history</h2>
+              <div id="history-body"></div>
             </section>
 
             <!-- Review my list: the patient confirms or corrects medications and allergies -->
@@ -1113,7 +1113,7 @@
       renderMedications(app.data.medications);
       renderImmunizations(app.data.immunizations);
       renderLastVisit(app.visit);
-      renderCareTeam(app.care);
+      renderVisitHistory(app.visit, app.care);
       setupWhatsNew(pid);
 
       // What the patient adds: forms, review and people they trust.
@@ -2153,7 +2153,7 @@
     function prepareLastVisit(res) {
       var usable = res.items.filter(function (e) { return ["entered-in-error", "cancelled", "planned"].indexOf(e.status) < 0; });
       usable.sort(byNewest(function (e) { return (e.period && (e.period.start || e.period.end)) || ""; }));
-      return { ok: res.ok, encounter: usable[0] || null };
+      return { ok: res.ok, encounter: usable[0] || null, all: usable };   // newest first
     }
 
     function visitDuration(period) {
@@ -2179,6 +2179,12 @@
       };
     }
 
+    function visitType(e) { return (Array.isArray(e.type) && e.type.length && codeText(e.type[0])) || ENCOUNTER_CLASS[e.class && e.class.code] || "Visit"; }
+    function visitPlace(e) {
+      var org = app.care && app.care.byKey[refKey(e.serviceProvider)], loc = Array.isArray(e.location) && e.location[0] && e.location[0].location;
+      return (e.serviceProvider && e.serviceProvider.display) || (org && org.name) || (loc && loc.display) || "";
+    }
+
     function renderLastVisit(visit) {
       var body = clear($("visit-body"));
       if (!visit.ok) {
@@ -2187,11 +2193,10 @@
       }
       var e = visit.encounter;
       if (!e) { body.appendChild(el("p", { className: "muted", text: "No visits recorded." })); return; }
-      var type = (Array.isArray(e.type) && e.type.length && codeText(e.type[0])) || ENCOUNTER_CLASS[e.class && e.class.code] || "Visit";
+      var type = visitType(e);
       var when = e.period && (e.period.start || e.period.end);
       var meta = [fmtDate(when) || "Date not recorded", ENCOUNTER_CLASS[e.class && e.class.code] && ENCOUNTER_CLASS[e.class.code] !== type ? ENCOUNTER_CLASS[e.class.code] : "",
-        visitDuration(e.period), (e.serviceProvider && e.serviceProvider.display) ||
-          (app.care && app.care.byKey[refKey(e.serviceProvider)] && app.care.byKey[refKey(e.serviceProvider)].name) || (Array.isArray(e.location) && e.location[0] && e.location[0].location && e.location[0].location.display) || ""].filter(Boolean).join(" · ");
+        visitDuration(e.period), visitPlace(e)].filter(Boolean).join(" · ");
       var reasons = (e.reasonCode || []).map(codeText).filter(Boolean);
       body.appendChild(el("p", { className: "visit-title" }, [el("strong", { text: type })]));
       body.appendChild(el("p", { className: "sub", text: meta }));
@@ -2230,9 +2235,9 @@
     }
 
     // ------------------------------------------------------------------
-    // Care team & clinics: the facilities (Organization), places (Location)
-    // and clinicians (Practitioner) named on the patient's visits, read with
-    // _include on the Encounter search, with how often and when last seen.
+    // Visit history: a timeline of the Encounters, with the facilities
+    // (Organization), places (Location) and clinicians (Practitioner) named on the patient's visits, read with
+    // _include on the Encounter search.
     // ------------------------------------------------------------------
     function refKey(ref) { return ref && ref.reference ? ref.reference.split("/").slice(-2).join("/") : ""; }
     function formatAddress(a) {
@@ -2283,7 +2288,7 @@
         if (when && (!p.last || when > p.last)) p.last = when;
       }
       res.items.forEach(function (e) {
-        if (["entered-in-error", "cancelled"].indexOf(e.status) >= 0) return;
+        if (["entered-in-error", "cancelled", "planned"].indexOf(e.status) >= 0) return;   // same visits as the timeline
         var when = (e.period && (e.period.start || e.period.end)) || "";
         note(e.serviceProvider, "Facility", when);
         (e.location || []).forEach(function (l) { note(l.location, "Location", when); });
@@ -2295,13 +2300,71 @@
       return { ok: res.ok, list: list, byKey: byKey };
     }
 
-    function renderCareTeam(team) {
-      var body = clear($("care-body"));
-      if (!team.ok) {
-        body.appendChild(el("p", { className: "error-text", text: "We couldn't load your care team right now. Your record may still list them, so please check with your clinic." }));
+    var VISITS_SHOWN = 6;   // newest visits shown before "Show all"
+
+    // Newest first, grouped by year: when, what kind, where, with whom, why, and
+    // how much was recorded. Emergency and hospital visits also get a word label,
+    // so they never depend on colour alone.
+    function renderVisitHistory(visit, team, showAll) {
+      var body = clear($("history-body"));
+      if (!visit.ok) {
+        body.appendChild(el("p", { className: "error-text", text: "We couldn't load your visits right now. Your record may still contain them, so please check with your clinic." }));
         return;
       }
-      if (!team.list.length) { body.appendChild(el("p", { className: "muted", text: "No clinics or clinicians are recorded on your visits." })); return; }
+      var visits = visit.all, total = visits.length;
+      if (!total) { body.appendChild(el("p", { className: "muted", text: "No visits recorded." })); return; }
+      var dateOf = function (e) { return (e.period && (e.period.start || e.period.end)) || ""; };
+      var dated = visits.filter(dateOf), newest = dated[0], oldest = dated[dated.length - 1];
+      body.appendChild(el("p", { className: "hint", text: (total === 1 ? "1 visit" : total + " visits") + (dated.length > 1 ? ", from " + fmtDate(dateOf(oldest)) + " to " + fmtDate(dateOf(newest)) + ". Newest first." : ".") }));
+      var year = null, list = null;
+      visits.slice(0, showAll ? total : VISITS_SHOWN).forEach(function (e) {
+        var y = dateOf(e).slice(0, 4) || "Date not recorded";
+        if (y !== year) {
+          year = y;
+          body.appendChild(el("h3", { className: "tl-year", text: y }));
+          list = el("ol", { className: "tl" });
+          body.appendChild(list);
+        }
+        list.appendChild(visitRow(e, dateOf(e), team));
+      });
+      if (!showAll && total > VISITS_SHOWN) {
+        var more = el("button", { className: "btn", text: "Show all " + total + " visits", attrs: { type: "button" } });
+        more.addEventListener("click", function () {
+          renderVisitHistory(visit, team, true);
+          var next = $("history-body").querySelectorAll(".tl > li")[VISITS_SHOWN];
+          next.setAttribute("tabindex", "-1"); next.focus();
+        });
+        body.appendChild(more);
+      }
+      if (team.list.length) body.appendChild(visitContacts(team));
+    }
+
+    function visitRow(e, when, team) {
+      var type = visitType(e), kind = e.class && e.class.code, urgent = ["EMER", "IMP", "ACUTE", "NONAC", "OBSENC"].indexOf(kind) >= 0;
+      var seen = {};
+      var clinicians = (e.participant || []).map(function (p) {
+        var r = team.byKey[refKey(p.individual)];
+        return (r && r.resourceType === "Practitioner" && practitionerName(r)) || (p.individual && p.individual.display) || "";
+      }).filter(function (n) { if (!n || seen[n]) return false; seen[n] = true; return true; });
+      var where = [visitPlace(e)].concat(clinicians).filter(Boolean).join(" · ");
+      // The reason is left out when the visit type already says it.
+      var reasons = (e.reasonCode || []).map(codeText).filter(function (r) { return r && type.toLowerCase().indexOf(r.toLowerCase()) < 0; });
+      var linked = linkedToVisit(e);
+      var recorded = [[linked.tests, "test or measurement", "tests and measurements"], [linked.medications, "medication", "medications"], [linked.vaccines, "vaccine", "vaccines"], [linked.conditions, "condition", "conditions"]]
+        .filter(function (g) { return g[0].length; }).map(function (g) { return g[0].length + " " + (g[0].length === 1 ? g[1] : g[2]); });
+      return el("li", { className: urgent ? "tl-urgent" : "" }, [
+        el("span", { className: "tl-date", text: fmtDate(when) || "Date not recorded" }),
+        el("span", { className: "item-title", text: type }),
+        urgent && ENCOUNTER_CLASS[kind] !== type ? " " : null,
+        urgent && ENCOUNTER_CLASS[kind] !== type ? el("span", { className: "badge badge-neutral", text: ENCOUNTER_CLASS[kind] }) : null,
+        where ? el("span", { className: "sub", text: where }) : null,
+        reasons.length ? el("span", { className: "sub", text: "Reason: " + reasons.join(", ") }) : null,
+        recorded.length ? el("span", { className: "sub", text: "Recorded: " + recorded.join(", ") }) : null
+      ]);
+    }
+
+    // Contact details for the places and people on the timeline.
+    function visitContacts(team) {
       var ul = el("ul", { className: "list care-list" });
       team.list.forEach(function (p) {
         var meta = [p.detail, p.phone ? "Phone " + p.phone : ""].filter(Boolean).join(" · ");
@@ -2311,8 +2374,8 @@
           el("span", { className: "badge " + (p.kind === "Clinician" ? "badge-new" : "badge-neutral"), text: p.kind })
         ]));
       });
-      body.appendChild(ul);
-      body.appendChild(el("p", { className: "hint", text: "From the facilities and clinicians named on your visits. Contact details are as recorded and may be out of date." }));
+      return el("details", { className: "tl-people" }, [el("summary", { text: "Clinics and clinicians: contact details (" + team.list.length + ")" }), ul,
+        el("p", { className: "hint", text: "From the facilities and clinicians named on your visits. Contact details are as recorded and may be out of date." })]);
     }
 
     // ------------------------------------------------------------------
