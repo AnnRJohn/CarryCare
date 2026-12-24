@@ -68,9 +68,13 @@
     .appbar-inner { display: flex; align-items: center; gap: 1rem; min-height: 4rem; }
     .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.2rem; color: var(--on-spruce); text-decoration: none; margin-right: auto; }
     .brand svg { width: 2rem; height: 2rem; flex: none; }
-    .appnav { display: flex; gap: .25rem; }
-    .appnav a { white-space: nowrap; color: var(--on-spruce-muted); text-decoration: none; padding: .5rem .7rem; border-radius: var(--r-control); font-size: .98rem; }
-    .appnav a:hover { color: var(--on-spruce); background: rgba(255,255,255,.08); }
+    .sections-link {
+      white-space: nowrap;
+      color: var(--on-spruce);
+      padding: .7rem .75rem;
+      border-radius: var(--r-control); font-size: .98rem;
+    }
+    .sections-link:hover { background: rgba(255,255,255,.08); }
     .appbar :focus-visible { outline-color: var(--pollen); }
     .appbar-actions { display: flex; align-items: center; gap: .5rem; }
     @media (max-width: 600px) {
@@ -88,7 +92,9 @@
       .appbar-actions .btn { padding-left: .5rem; padding-right: .5rem; font-size: .95rem; }
     }
 
-    @media (max-width: 1120px) { .appnav { display: none; } }
+    /* Narrow screens: "Back to sections" moves from the bar into the More menu */
+    @media (min-width: 681px) { html:not(.text-115):not(.text-130):not(.text-150) .sections-menu { display: none; } }
+    @media (max-width: 680px) { .sections-link { display: none; } }
 
     /* Buttons */
     .btn { font: inherit; font-size: 1rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 46px; padding: .55rem 1.1rem; border-radius: var(--r-control); border: 1.5px solid var(--line-strong); background: var(--paper); color: var(--ink); cursor: pointer; text-decoration: none; }
@@ -121,10 +127,10 @@
     html.hc { --muted: var(--ink); --line: var(--line-strong); --line-strong: #000; --on-spruce-muted: #FFFFFF; }
     @media (prefers-color-scheme: dark) { html.hc { --line-strong: #FFFFFF; --muted: #FFFFFF; } }
     html.hc a { text-decoration: underline; }
-    /* Enlarged text: the section links need more room, so they hide sooner (same as on narrow screens) */
-    @media (max-width: 1240px) { html.text-115 .appnav { display: none; } }
-    @media (max-width: 1400px) { html.text-130 .appnav { display: none; } }
-    @media (max-width: 1640px) { html.text-150 .appnav { display: none; } }
+    /* Enlarged text: "Back to sections" needs more room, so it moves to the menu sooner */
+    @media (max-width: 780px) { html.text-115 .sections-link { display: none; } } @media (min-width: 781px) { html.text-115 .sections-menu { display: none; } }
+    @media (max-width: 860px) { html.text-130 .sections-link { display: none; } } @media (min-width: 861px) { html.text-130 .sections-menu { display: none; } }
+    @media (max-width: 980px) { html.text-150 .sections-link { display: none; } } @media (min-width: 981px) { html.text-150 .sections-menu { display: none; } }
     .appbar-actions .btn { white-space: nowrap; }
     html.hc .btn, html.hc input, html.hc select, html.hc textarea, html.hc .seg span { border-width: 2px; }
     html.hc .hint, html.hc .sub { color: var(--ink); }
@@ -366,7 +372,7 @@
     .jump a:hover { background: var(--lagoon-soft); border-color: var(--lagoon); }
     @media (max-width: 600px) { .jump ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* Keep a jumped-to section clear of the sticky top bar */
-    #summary, #allergy-alert, .section { scroll-margin-top: 6rem; }
+    #summary, #allergy-alert, #jump-links, .section { scroll-margin-top: 6rem; }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
@@ -404,14 +410,7 @@
         <span class="brand-name">CarryCare</span>
       </a>
       <div class="appbar-actions" id="signed-in-actions" hidden>
-        <nav class="appnav" aria-label="Sections">
-          <a href="#summary">Summary</a>
-          <a href="#whatsnew-section">What's new</a>
-          <a href="#review-section">Review</a>
-          <a href="#intake-section">Check-in form</a>
-          <a href="#details-section">My details</a>
-          <a href="#share-section">Check-in pass</a>
-        </nav>
+        <a class="sections-link" href="#jump-links">Back to sections</a>
         <button class="btn btn-pollen" type="button" id="checkin-btn">Check in now</button>
         <details class="menu" id="account-menu">
           <summary class="btn btn-quiet" aria-label="More options">
@@ -419,6 +418,7 @@
             <span>More</span>
           </summary>
           <div class="menu-panel">
+            <a class="btn sections-menu" href="#jump-links">Back to sections</a>
             <button class="btn" type="button" id="pdf-btn">Download PDF summary</button>
             <button class="btn" type="button" id="card-btn">Print emergency card</button>
             <hr>
@@ -2218,8 +2218,9 @@
 
     // Jump links: after a jump, focus moves to the section (so keyboard and
     // screen-reader users land there too). Links to hidden sections are hidden.
-    document.querySelectorAll("#jump-links a").forEach(function (a) {
+    document.querySelectorAll("#jump-links a, a[href='#jump-links']").forEach(function (a) {
       a.addEventListener("click", function () {
+        $("account-menu").open = false;
         var target = document.getElementById(a.getAttribute("href").slice(1));
         if (!target) return;
         if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
