@@ -135,7 +135,7 @@
     .visit-list dt { font-weight: 700; }
     .visit-list dd { margin: .1rem 0 0; }
     .care-item { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-    .care-item .badge { margin-left: 0; flex: none; } .tl-year { margin: 1.1rem 0 .5rem; font-size: 1.05rem; } .tl { list-style: none; margin: 0 0 0 .45rem; padding: 0; border-left: 2px solid var(--line); } .tl > li { position: relative; padding: 0 0 1.1rem 1.35rem; } .tl > li::before { content: ""; position: absolute; left: -7px; top: .45rem; width: 12px; height: 12px; border-radius: 50%; background: var(--lagoon); box-shadow: 0 0 0 3px var(--paper); } .tl > li.tl-urgent::before { border-radius: 2px; background: var(--danger); } .tl-date { display: block; font-weight: 700; color: var(--lagoon); font-size: .95rem; } .tl .badge { margin-left: .25rem; } #history-body > .btn { margin-top: .6rem; } .tl-people { margin-top: .75rem; }
+    .care-item .badge { margin-left: 0; flex: none; } .tl-year { margin: 1.1rem 0 .5rem; font-size: 1.05rem; } .tl { list-style: none; margin: 0 0 0 .45rem; padding: 0; border-left: 2px solid var(--line); } .tl > li { position: relative; padding: 0 0 1.1rem 1.35rem; } .tl > li::before { content: ""; position: absolute; left: -7px; top: .45rem; width: 12px; height: 12px; border-radius: 50%; background: var(--lagoon); box-shadow: 0 0 0 3px var(--paper); } .tl > li.tl-urgent::before { border-radius: 2px; background: var(--danger); } .tl-date { display: block; font-weight: 700; color: var(--lagoon); font-size: .95rem; } .tl .badge { margin-left: .25rem; } #history-body > .btn { margin-top: .6rem; } .tl-people { margin-top: .75rem; } #social-body .badge { margin-left: 0; } .social-edit .btn { margin-top: .6rem; } .social-item + .social-item { border-top: 1px solid var(--line); margin-top: .9rem; padding-top: .9rem; }
 
     /* ---------------- Landing (signed out) ---------------- */
     .landing { padding: 2.5rem 0 3rem; }
@@ -531,7 +531,7 @@
             <li><a href="#visit-section">Last visit</a></li>
             <li><a href="#whatsnew-section">What's new</a></li>
             <li><a href="#results-section">Results</a></li>
-            <li><a href="#conditions-section">Conditions</a></li>
+            <li><a href="#conditions-section">Conditions</a></li><li><a href="#social-section">Social history</a></li>
             <li><a href="#medications-section">Medications</a></li>
             <li><a href="#immunizations-section">Vaccines</a></li>
             <li><a href="#history-section">Visit history</a></li>
@@ -568,7 +568,7 @@
             <section class="section" id="conditions-section" aria-labelledby="conditions-title">
               <h2 id="conditions-title">Active conditions</h2>
               <div id="conditions-body"></div>
-            </section>
+            </section><section class="section" id="social-section" aria-labelledby="social-title"><h2 id="social-title">Social history</h2><div id="social-body"><p class="muted">Loading…</p></div></section>
             <section class="section" id="medications-section" aria-labelledby="medications-title">
               <h2 id="medications-title">Medications</h2>
               <p class="hint med-intro">Prescriptions from your record, and any medicines you add in Review my list.</p>
@@ -785,7 +785,7 @@
                       <label><input type="checkbox" name="share" value="immunizations" checked> Vaccines</label>
                       <label><input type="checkbox" name="share" value="results" checked> Recent results</label>
                       <label><input type="checkbox" name="share" value="details" checked> Personal details</label>
-                      <label><input type="checkbox" name="share" value="intake" checked> Check-in form</label>
+                      <label><input type="checkbox" name="share" value="intake" checked> Check-in form</label><label><input type="checkbox" name="share" value="smoking"> Smoking status</label><label><input type="checkbox" name="share" value="alcohol"> Alcohol use</label>
                     </div>
                   </fieldset>
                   <div class="field" style="margin-bottom:1rem;">
@@ -1050,7 +1050,7 @@
     // interpretation, referenceRange, status and effective date.
     // Groups readings by test, keeps the latest and the one before it.
     function prepareResults(res) {
-      var usable = res.items.filter(function (o) { return ["entered-in-error", "cancelled"].indexOf(o.status) < 0; });
+      var usable = res.items.filter(function (o) { return ["entered-in-error", "cancelled"].indexOf(o.status) < 0 && !isSocialHistory(o); });   // smoking and alcohol have their own section and sharing choices
       usable.sort(byNewest(obsDate));
       var groups = {}, order = [];
       usable.forEach(function (o) {
@@ -1120,7 +1120,7 @@
       setupForm("details", pid, recordDetails(app.patient));
       setupForm("intake", pid);
       setupReview();
-      setupTrusted(); setupActivity();
+      setupTrusted(); setupActivity(); setupSocial(pid);
       renderAllergyAlert(app.data.allergies);
       renderMedications(app.data.medications);
       renderCardContact();
@@ -1413,7 +1413,7 @@
           localStorage.removeItem(formKey("intake", app.client.patient.id));
           localStorage.removeItem(formKey("details", app.client.patient.id));
           localStorage.removeItem("carrycare-caregiver-" + app.client.patient.id);   // older versions
-          localStorage.removeItem("carrycare-review-" + app.client.patient.id); localStorage.removeItem(activityKey());
+          localStorage.removeItem("carrycare-review-" + app.client.patient.id); localStorage.removeItem(activityKey()); localStorage.removeItem(socialKey());
           localStorage.removeItem("carrycare-questions-" + app.client.patient.id);   // older versions
         }
       } catch (e) { /* storage unavailable */ }
@@ -2379,6 +2379,122 @@
     }
 
     // ------------------------------------------------------------------
+    // Social history: smoking (LOINC 72166-2) and alcohol use (LOINC 11331-6), as
+    // US Core Observations. Read after the summary, like RelatedPerson and Consent.
+    // The patient can say an entry is out of date or fill a gap; their answer stays
+    // in this browser and the record is never changed. These are personal, so each
+    // is shared only when the patient ticks its own box.
+    // Each answer: [SNOMED CT code, what the patient sees, standard name].
+    // ------------------------------------------------------------------
+    var SOCIAL = {
+      smoking: { code: "72166-2", display: "Tobacco smoking status", title: "Smoking status", lower: "smoking status",
+        gap: "This doesn't mean you have or haven't smoked, only that your record doesn't say.",
+        choices: [["266919005", "Never smoked", "Never smoked tobacco"], ["8517006", "Used to smoke", "Ex-smoker"], ["77176002", "Smoke now", "Smoker"]] },
+      alcohol: { code: "11331-6", display: "History of Alcohol use", title: "Alcohol use", lower: "alcohol use",
+        gap: "This doesn't mean you do or don't drink, only that your record doesn't say.",
+        choices: [["105542008", "Don't drink", "Current non-drinker of alcohol"], ["82581004", "Used to drink", "Ex-drinker"], ["219006", "Drink now", "Current drinker of alcohol"]] }
+    };
+    // Alcohol questionnaires (such as the AUDIT-C score) aren't shown or interpreted,
+    // and are kept out of Recent results so they can't be shared by accident.
+    var ALCOHOL_SCREENING = ["75626-2", "74013-4", "68518-0", "68519-8", "68520-6", "72109-2"];
+    function hasCode(o, codes) { return ((o.code && o.code.coding) || []).some(function (c) { return codes.indexOf(c.code) >= 0; }); }
+    function isSocialHistory(o) { return hasCode(o, [SOCIAL.smoking.code, SOCIAL.alcohol.code].concat(ALCOHOL_SCREENING)); }
+
+    function socialKey() { return "carrycare-social-" + app.client.patient.id; }
+    function socialChoice(key, code) { return SOCIAL[key].choices.filter(function (c) { return c[0] === code; })[0]; }
+    function loadSocial() {
+      var saved = null, out = {};
+      try { saved = JSON.parse(localStorage.getItem(socialKey()) || "null"); } catch (e) { /* ignore */ }
+      Object.keys(SOCIAL).forEach(function (k) { if (saved && saved[k] && socialChoice(k, saved[k].code)) out[k] = saved[k]; });
+      return out;
+    }
+
+    function setupSocial(pid) {
+      app.social = { ok: false, record: { smoking: {}, alcohol: {} }, mine: app.deceased ? {} : loadSocial() };
+      searchAll("Observation", "Observation?patient=" + enc(pid) + "&code=" + SOCIAL.smoking.code + "," + SOCIAL.alcohol.code + "&_sort=-date&_count=100").then(function (res) {
+        app.social.ok = res.ok;
+        Object.keys(SOCIAL).forEach(function (k) {
+          var usable = res.items.filter(function (o) { return ["entered-in-error", "cancelled"].indexOf(o.status) < 0 && codeText(o.valueCodeableConcept) && hasCode(o, [SOCIAL[k].code]); });
+          usable.sort(byNewest(obsDate));
+          // earlier: the last time the answer was different, for example before quitting.
+          app.social.record[k] = { latest: usable[0] || null,
+            earlier: usable.filter(function (o) { return codeText(o.valueCodeableConcept) !== codeText(usable[0].valueCodeableConcept); })[0] || null };
+        });
+        renderSocial();
+      });
+    }
+
+    function renderSocial() {
+      var body = clear($("social-body"));
+      if (!app.social.ok) body.appendChild(el("p", { className: "error-text", text: "We couldn't load your social history right now. Your record may still contain it, so please check with your clinic." }));
+      Object.keys(SOCIAL).forEach(function (k) { body.appendChild(socialItem(k)); });
+      if (!app.deceased) body.appendChild(el("p", { className: "hint", text: "Your answers are saved only in this browser, labelled as reported by you, and removed when you sign out. They aren't added to your health record: a clinician needs to review them first. Smoking and alcohol are shared only if you tick them under What to share." }));
+    }
+
+    function socialItem(key) {
+      var def = SOCIAL[key], o = app.social.record[key].latest, earlier = app.social.record[key].earlier, mine = app.social.mine[key];
+      var box = el("div", { className: "social-item", attrs: { id: "social-" + key } });
+      var when = o && obsDate(o), old = when && Date.now() - timeOf(when) > 365 * 86400000;
+      if (app.social.ok || mine) {
+        box.appendChild(el("p", { className: "visit-title" }, [el("span", { className: "visit-k", text: def.title + ": " }), o ? codeText(o.valueCodeableConcept) : app.social.ok ? "Not recorded" : "Couldn't load your record"]));
+      }
+      if (app.social.ok) box.appendChild(el("p", { className: "sub", text: !o ? def.gap : (when ? "Recorded " + fmtDate(when) + (old ? " · Over a year old" : "") : "Date not recorded") +
+        (earlier ? " · Earlier: " + codeText(earlier.valueCodeableConcept) + (obsDate(earlier) ? " (" + fmtDate(obsDate(earlier)) + ")" : "") : "") }));
+      if (app.deceased) return box;
+      if (mine) box.appendChild(el("p", {}, [el("span", { className: "badge badge-new", text: "You said" }), " " + socialChoice(key, mine.code)[1] + " · " + fmtDate(mine.date)]));
+
+      var opts = el("div", { className: "seg", attrs: { role: "radiogroup", "aria-label": "Your " + def.lower + " now" } });
+      def.choices.forEach(function (c) {
+        var input = el("input", { attrs: { type: "radio", name: "social-" + key, value: c[0] } });
+        input.checked = !!mine && mine.code === c[0];
+        input.addEventListener("change", function () { saveSocial(key, { code: c[0], date: new Date().toISOString() }); });
+        opts.appendChild(el("label", {}, [input, el("span", { text: c[1] })]));
+      });
+      var edit = el("details", { className: "social-edit no-print" }, [el("summary", { text: o ? "Something not right? Update my " + def.lower : "Add my " + def.lower }), opts]);
+      if (mine) {
+        var undo = el("button", { className: "btn btn-small", text: "Remove my answer", attrs: { type: "button", "aria-label": "Remove my answer about " + def.lower } });
+        undo.addEventListener("click", function () { saveSocial(key, null); });
+        edit.appendChild(undo);
+      }
+      box.appendChild(edit);
+      return box;
+    }
+
+    function saveSocial(key, answer) {
+      if (answer) app.social.mine[key] = answer; else delete app.social.mine[key];
+      try {
+        if (Object.keys(app.social.mine).length) localStorage.setItem(socialKey(), JSON.stringify(app.social.mine));
+        else localStorage.removeItem(socialKey());
+      } catch (e) { /* storage blocked */ }
+      renderSocial();
+      logActivity("Updated my social history");
+      var edit = document.querySelector("#social-" + key + " .social-edit");
+      edit.open = true;
+      (edit.querySelector("input:checked") || edit.querySelector("summary")).focus();
+      setStatus(answer ? "Your " + SOCIAL[key].lower + " is saved in this browser." : "Your answer was removed.");
+    }
+
+    // What the PDF says, and the FHIR resources behind it.
+    function socialLine(key) {
+      var o = app.social.record[key].latest, mine = app.social.mine[key], said = mine ? socialChoice(key, mine.code)[1].toLowerCase() : "";
+      return SOCIAL[key].title + ": " + (o ? codeText(o.valueCodeableConcept) + (obsDate(o) ? " - recorded " + fmtDate(obsDate(o)) : "") + (said ? " [Patient: " + said + "]" : "")
+        : said ? said + " (reported by patient)" : app.social.ok ? "not recorded" : "could not be loaded");
+    }
+    function socialResources(key) {
+      var def = SOCIAL[key], latest = app.social.record[key].latest, mine = app.social.mine[key], out = latest ? [latest] : [];
+      if (mine) {
+        var c = socialChoice(key, mine.code), me = { reference: "Patient/" + app.patient.id };
+        out.push({ resourceType: "Observation", meta: PATAST, status: "final",
+          category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "social-history", display: "Social History" }] }],
+          code: { coding: [{ system: "http://loinc.org", code: def.code, display: def.display }] },
+          subject: me, performer: [me], effectiveDateTime: mine.date,
+          valueCodeableConcept: { coding: [{ system: "http://snomed.info/sct", code: c[0], display: c[2] }], text: c[2] },
+          note: [{ text: "Reported by the patient in " + APP_NAME + ". Please verify before adding to the record." }] });
+      }
+      return out;
+    }
+
+    // ------------------------------------------------------------------
     // Reading aids: text size, high contrast and read aloud. The display
     // settings hold no health data, so they stay after sign-out.
     // ------------------------------------------------------------------
@@ -2855,6 +2971,8 @@
       if (has("results")) pdfList(p, "Recent results (latest per test)", d.results.rows,
         function (r) { return r.name + ": " + r.value.text + (r.flag ? " [" + r.flag.label + "]" : "") + (r.date ? " - " + fmtDate(r.date) : "") + (r.range ? " (normal: " + r.range + ")" : ""); },
         d.results.ok ? "No recent results recorded." : "Results could not be loaded.");
+      var social = Object.keys(SOCIAL).filter(has);
+      if (social.length) pdfList(p, "Social history", social.map(socialLine), function (t) { return t; });
       if (parts) pdfPatientForms(p, parts);
       return p.doc;
     }
@@ -2872,7 +2990,7 @@
     function pdfBase64(doc) { return doc.output("datauristring").split(",").pop(); }
 
     $("pdf-btn").addEventListener("click", function () {
-      try { buildSummaryPdf(SECTION_ORDER, { details: readForm("details"), intake: readForm("intake") }).save("CarryCare summary.pdf"); logActivity("Downloaded the PDF summary"); }
+      try { buildSummaryPdf(SECTION_ORDER.concat(chosenSections().filter(function (k) { return SOCIAL[k]; })), { details: readForm("details"), intake: readForm("intake") }).save("CarryCare summary.pdf"); logActivity("Downloaded the PDF summary"); }
       catch (error) { setStatus(plainError(error)); }
     });
 
@@ -2903,7 +3021,7 @@
     // SMART Health Links: https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
     // ------------------------------------------------------------------
     var SECTION_ORDER = ["allergies", "medications", "conditions", "immunizations", "results"];
-    var SECTION_LABELS = { allergies: "Allergies", medications: "Medications", conditions: "Conditions", immunizations: "Vaccines", results: "Recent results", details: "your personal details", intake: "your check-in details" };
+    var SECTION_LABELS = { allergies: "Allergies", medications: "Medications", conditions: "Conditions", immunizations: "Vaccines", results: "Recent results", smoking: "Smoking status", alcohol: "Alcohol use", details: "your personal details", intake: "your check-in details" };
 
     function chosenSections() {
       return Array.prototype.slice.call(document.querySelectorAll('input[name="share"]:checked')).map(function (i) { return i.value; });
@@ -2918,6 +3036,7 @@
       if (key === "medications") return d.medications.current.map(function (m) { return m.resource; });
       if (key === "immunizations") return d.immunizations.items.map(function (i) { return i.resource; });
       if (key === "results") return d.results.rows.map(function (r) { return r.resource; });
+      if (SOCIAL[key]) return socialResources(key);
       return [];
     }
 
@@ -3255,7 +3374,7 @@
 
     // "Check in now": share everything for 15 minutes and show the QR straight away.
     $("checkin-btn").addEventListener("click", function () {
-      document.querySelectorAll('input[name="share"]').forEach(function (i) { i.checked = true; });
+      document.querySelectorAll('input[name="share"]').forEach(function (i) { if (!SOCIAL[i.value]) i.checked = true; });   // social history is always the patient's own choice
       $("share-expiry").value = "900";
       updatePassValid();
       $("share-section").scrollIntoView({ behavior: "smooth", block: "start" });
