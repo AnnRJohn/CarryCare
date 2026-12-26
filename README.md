@@ -18,14 +18,14 @@ A patient-facing SMART on FHIR app that gives patients **one health summary, che
 
 **Quick check (about one minute):**
 
-1. Open `https://annrjohn.github.io/CarryCare/`, under **Choose a patient to explore** keep **Mrs. Reyna Ziemann (featured)** and select **Sign in as this patient**, then **Approve** on the sandbox screen.
+1. Open `https://annrjohn.github.io/CarryCare/`, under **Choose a patient to explore** keep **Mrs. Reyna Ziemann (featured)** and select **Sign in as this patient**. On the sandbox screens, select **Login**, then **Approve**.
 2. Look for **Health summary for Reyna Ziemann** with the summary counts and allergy banner under it. That's how you know you're in.
 3. Select **Check in now** in the top bar. A QR code appears with **Expires in 14:59** counting down.
 
 Full walkthrough:
 
 1. Open the first URL above. The start page shows **One health summary, checked by you, ready to share**.
-2. Under **Choose a patient to explore**, keep **Mrs. Reyna Ziemann (featured)** selected and select **Sign in as this patient**. The page shows "Starting patient sign-in…" and redirects to the sandbox. Because the demo patient is set in the launch, the sandbox skips its patient login.
+2. Under **Choose a patient to explore**, keep **Mrs. Reyna Ziemann (featured)** selected and select **Sign in as this patient**. The page shows "Starting patient sign-in…" and redirects to the sandbox. The sandbox's **Patient Login** page opens with that patient and a filled-in demo password. Select **Login**.
 3. On **Authorize App Launch**, review the requested permissions and select **Approve**.
 4. The browser returns to `index.html`. **Success:** the page shows **Health summary for Reyna Ziemann**, an allergy alert, **Recent results**, and a **Check-in pass** with **Create QR code**.
 5. Under **Medications**, select **Something not right? Update my medications** to open **Review my list**, which is optional and stays closed until you choose to make a change. Mark one medication **Stopped** and one allergy **Not allergic**, add a medicine under **Tell your clinic about a medicine you take that isn't listed**, and select **Save my review**. The badge shows how many items you answered, and **Medications** and the allergy alert now show your answers: the stopped medicine moves under **Not taking**, marked "You stopped this", and the added one is marked as yours.
@@ -104,7 +104,7 @@ Library: [`fhirclient.js` 3.0.1](https://docs.smarthealthit.org/client-js/), loa
 
 | Component | In this app |
 | --- | --- |
-| Launch type | **Standalone**, started by the user opening `launch.html` (from the start page). The sandbox launch type is `3` (patient standalone), encoded in the `launchOptions` list. The app requests `launch/patient`, so the token response carries the **patient in context** and every request is limited to that patient. `launch.html?demo=1` and `launch.html?patient={id}` put the chosen patient id in the launch options with skip-login, so the sandbox signs in as that synthetic patient. |
+| Launch type | **Standalone**, started by the user opening `launch.html` (from the start page). The sandbox launch type is `3` (patient standalone), encoded in the `launchOptions` list. The app requests `launch/patient`, so the token response carries the **patient in context** and every request is limited to that patient. `launch.html?demo=1` and `launch.html?patient={id}` put the chosen patient id in the launch options, so the sandbox's Patient Login page opens with that synthetic patient. The patient logs in with the server, not with CarryCare, so the app never sees a password. This sandbox accepts any password because its patients are synthetic; a real patient portal would check it. |
 | FHIR server base URL (`iss`) | `sandboxIss()`, built as `https://launch.smarthealthit.org/v/r4/sim/{encoded launchOptions}/fhir`. `authorize()` reads `{iss}/.well-known/smart-configuration` to find the authorization and token endpoints. An `iss` on the query string wins, so the SMART Launcher can start the same page. |
 | Client ID | `my_web_app`: identifies the application to the authorization server. It is public, not a secret. The app is a public client with **no client secret**; PKCE protects the code exchange instead. An access token is different again: a temporary credential issued after sign-in. |
 | Scopes | `launch/patient` asks for a patient in context. `openid fhirUser` returns an ID token naming the signed-in user. `patient/Patient.read`, `patient/AllergyIntolerance.read`, `patient/Condition.read`, `patient/MedicationRequest.read`, `patient/Medication.read`, `patient/Immunization.read`, `patient/Observation.read`, `patient/Encounter.read`, `patient/Organization.read`, `patient/Practitioner.read`, `patient/Location.read`, `patient/RelatedPerson.read` and `patient/Consent.read` allow reading those resources **for the patient in context only**; each is needed by a section of the summary or the shared bundle. All are read-only. If the server grants fewer scopes, that section says "We couldn't load your … right now" instead of "None recorded". |
@@ -112,7 +112,7 @@ Library: [`fhirclient.js` 3.0.1](https://docs.smarthealthit.org/client-js/), loa
 | Starting authorization | `launch.html` calls `FHIR.oauth2.authorize({ clientId, scope, redirectUri, iss })`. The library performs discovery, creates the PKCE `code_verifier` and `code_challenge` and a `state` value, saves them in `sessionStorage`, and redirects the browser to the authorization endpoint. |
 | Completing authorization | `index.html` calls `FHIR.oauth2.ready()`. It checks `state`, sends the authorization code and `code_verifier` to the token endpoint, receives the access token and patient id, and returns a `client`. Every `client.request()` then sends `Authorization: Bearer {access token}` to the FHIR server. If the token has expired (401), the page says "Your session has ended. Please sign in again." |
 
-Flow: `index.html` (start page) → `launch.html` → sandbox approval → redirect to `index.html?code=…&state=…` → code exchanged for an access token and patient id → FHIR requests with the token. See the diagram below.
+Flow: `index.html` (start page) → `launch.html` → sandbox patient login → sandbox approval → redirect to `index.html?code=…&state=…` → code exchanged for an access token and patient id → FHIR requests with the token. See the diagram below.
 
 ## Requirement 4: Accurate and understandable information
 
@@ -204,7 +204,7 @@ sequenceDiagram
   U->>I: Open start page, choose a patient
   I->>L: launch.html?demo=1 or ?patient=id
   L->>A: authorize(), launch type 3, launch/patient + patient/* scopes
-  A-->>U: Approve scopes
+  A-->>U: Patient Login, then Approve scopes
   A->>I: Redirect to index.html with ?code
   I->>A: Exchange code for token (PKCE)
   A-->>I: access_token + patient id
