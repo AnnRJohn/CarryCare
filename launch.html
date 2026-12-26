@@ -77,12 +77,12 @@
 
     // B. FHIR SERVER (the iss). Builds the SMART Health IT R4 sandbox address.
     // The "/sim/..." part tells the sandbox how to behave: 3 means patient
-    // standalone launch. With a patient id, the sandbox signs in as that patient
-    // and skips its own 10-person login list.
+    // standalone launch. With a patient id, the sandbox's Patient Login page opens
+    // with that patient. The password goes to the sandbox, never to this app.
     function sandboxIss(patientId) {
       var launchOptions = [
         3, patientId || "", "", "AUTO",
-        patientId ? 1 : 0, 0, 0,
+        0, 0, 0,   // skip nothing: show the login page, then the Approve page
         "", "", "", "", "", "", "",
         0, 1, ""
       ];
@@ -174,8 +174,8 @@
       });
     }
 
-    // launch.html?demo=1         -> sign straight in as the featured demo patient
-    // launch.html?patient=<id>   -> sign straight in as that sandbox patient
+    // launch.html?demo=1         -> log in as the featured demo patient
+    // launch.html?patient=<id>   -> log in as that sandbox patient
     // launch.html?picker=1       -> choose any sandbox patient in the patient browser
     // launch.html                -> the sandbox's own login list (also used by the SMART Launcher)
     var query = new URLSearchParams(location.search);
