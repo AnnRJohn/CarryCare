@@ -1585,11 +1585,11 @@
       return list;
     }
 
-    // Rebuilds the dropdown, keeping only patients whose name matches the search box.
+    // Rebuilds the dropdown, keeping only patients whose name has every word typed, in any order.
     function fillChooser() {
-      var select = $("patient-select"), q = $("patient-filter").value.trim().toLowerCase();
+      var select = $("patient-select"), words = $("patient-filter").value.toLowerCase().split(/[\s,]+/).filter(Boolean);
       var keep = select.value;
-      var match = function (label) { return !q || label.toLowerCase().indexOf(q) >= 0; };
+      var match = function (label) { return words.every(function (w) { return label.toLowerCase().indexOf(w) >= 0; }); };
       clear(select);
       var demo = DEMO.filter(function (p) { return match(p.name || ""); });
       if (demo.length) {
