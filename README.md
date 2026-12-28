@@ -20,14 +20,14 @@ A patient-facing SMART on FHIR app that gives patients **one health summary, che
 
 **Quick check (about one minute):**
 
-1. Open `https://annrjohn.github.io/CarryCare/`, under **Choose a patient to explore** keep **Mrs. Reyna Ziemann (featured)** and select **Sign in as this patient**. On the sandbox screens, select **Login**, then **Approve**.
+1. Open `https://annrjohn.github.io/CarryCare/`, under **Choose a patient to explore** keep **Mrs. Reyna Ziemann (featured)** and select **Continue to hospital sign-in**. On the sandbox screens, select **Login**, then **Approve**.
 2. Look for **Health summary for Reyna Ziemann** with the summary counts and allergy banner under it. That's how you know you're in.
 3. Select **Check in now** in the top bar. A QR code appears with **Expires in 14:59** counting down.
 
 Full walkthrough:
 
 1. Open the first URL above. The start page shows **One health summary, checked by you, ready to share**.
-2. Under **Choose a patient to explore**, keep **Mrs. Reyna Ziemann (featured)** selected and select **Sign in as this patient**. The page shows "Starting patient sign-in…" and redirects to the sandbox. The sandbox's **Patient Login** page opens with that patient and a filled-in demo password. Select **Login**.
+2. Under **Choose a patient to explore**, keep **Mrs. Reyna Ziemann (featured)** selected and select **Continue to hospital sign-in**. The page shows "Starting patient sign-in…" and redirects to the sandbox. The sandbox's **Patient Login** page opens with that patient and a filled-in demo password. Select **Login**.
 3. On **Authorize App Launch**, review the requested permissions and select **Approve**.
 4. The browser returns to `index.html`. **Success:** the page shows **Health summary for Reyna Ziemann**, an allergy alert, the summary sections (collapsed: select a heading such as **Recent results** to open it), and a **Check-in pass** with **Create QR code**.
 5. Open **Medications** and select **Something not right? Update my medications** to open **Review my list**, which is optional and stays closed until you choose to make a change. Mark one medication **Stopped** and one allergy **Not allergic**, add a medicine under **Tell your clinic about a medicine you take that isn't listed**, and select **Save my review**. The badge shows how many items you answered, and **Medications** and the allergy alert now show your answers: the stopped medicine moves under **Not taking**, marked "You stopped this", and the added one is marked as yours.
