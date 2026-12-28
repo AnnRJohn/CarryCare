@@ -208,7 +208,7 @@
     .section { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 1.25rem 1.4rem; }
     .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
     .section-head, .pass-head { flex-wrap: wrap; row-gap: .4rem; }
-    .section-head h2 { margin: 0; }
+    .section-head h2 { margin: 0; } .section-toggle { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: -.35rem 0; min-height: 44px; width: 100%; display: flex; align-items: center; gap: .6rem; text-align: left; cursor: pointer; } .section-toggle:hover .title-text { text-decoration: underline; } .section-toggle::after { content: ""; flex: none; width: .5em; height: .5em; margin: -.25em .2em 0; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); } .section-toggle[aria-expanded="true"]::after { margin-top: .25em; transform: rotate(-135deg); } .section-head h2:has(.section-toggle) { flex: 1 1 auto; } @media screen { .is-collapsed > :not(h2):not(.section-head), .is-collapsed > .section-head > :not(h2) { display: none; } .is-collapsed > h2, .is-collapsed > .section-head { margin-bottom: 0; } }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1.25rem; }
 
     table { width: 100%; border-collapse: collapse; font-size: .98rem; }
@@ -1969,9 +1969,9 @@
         : "This is the health record of " + name + ", who has died. The date of death isn't recorded." }));
       box.appendChild(el("p", { text: "Medications and conditions are shown as they were last recorded and may not have been updated. Check-in and sharing are turned off for this record. You can still download it as a PDF." }));
       box.hidden = false;
-      $("conditions-title").textContent = "Conditions as last recorded";
-      $("medications-title").textContent = "Medications as last recorded";
-      $("visit-title").textContent = "Last recorded visit";
+      sectionTitle("conditions-title").textContent = "Conditions as last recorded";
+      sectionTitle("medications-title").textContent = "Medications as last recorded";
+      sectionTitle("visit-title").textContent = "Last recorded visit";
       ["checkin-btn", "card-btn", "details-section", "intake-section", "share-section", "review-section", "visit-prep", "trusted-section"].forEach(function (id) { $(id).hidden = true; });
       document.querySelectorAll("[data-review-prompt]").forEach(function (n) { n.hidden = true; });
     }
@@ -2216,6 +2216,27 @@
       body.appendChild(dl);
     }
 
+    // Collapsible summary sections: the heading is a button that shows or hides
+    // what is under it. All start open, so nothing is hidden until the patient
+    // chooses. The allergy alert is never collapsible, and printing shows everything.
+    ["visit", "whatsnew", "results", "conditions", "social", "medications", "immunizations", "history"].forEach(function (name) {
+      var title = $(name + "-title"), section = $(name + "-section");
+      var toggle = el("button", { className: "section-toggle", type: "button" }, [el("span", { className: "title-text", text: title.textContent })]);
+      toggle.setAttribute("aria-expanded", "true");
+      toggle.setAttribute("aria-controls", name + "-body");
+      toggle.addEventListener("click", function () { setSectionOpen(section, section.classList.contains("is-collapsed")); });
+      title.textContent = "";
+      title.appendChild(toggle);
+    });
+    function setSectionOpen(section, open) {
+      var toggle = section.querySelector(".section-toggle");
+      if (!toggle) return;   // not a collapsible section
+      section.classList.toggle("is-collapsed", !open);
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    // The words of a section heading, without its button.
+    function sectionTitle(id) { return $(id).querySelector(".title-text") || $(id); }
+
     // Jump links: after a jump, focus moves to the section (so keyboard and
     // screen-reader users land there too). Links to hidden sections are hidden.
     document.querySelectorAll("#jump-links a, a[href='#jump-links']").forEach(function (a) {
@@ -2223,6 +2244,7 @@
         $("account-menu").open = false;
         var target = document.getElementById(a.getAttribute("href").slice(1));
         if (!target) return;
+        setSectionOpen(target, true);   // a link to a collapsed section opens it
         if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
         setTimeout(function () { target.focus({ preventScroll: true }); }, 0);
       });
