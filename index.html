@@ -2217,16 +2217,16 @@
     }
 
     // Collapsible summary sections: the heading is a button that shows or hides
-    // what is under it. All start open, so nothing is hidden until the patient
-    // chooses. The allergy alert is never collapsible, and printing shows everything.
+    // what is under it. All start collapsed, and the patient opens what they need.
+    // The allergy alert is never collapsible, and printing shows everything.
     ["visit", "whatsnew", "results", "conditions", "social", "medications", "immunizations", "history"].forEach(function (name) {
       var title = $(name + "-title"), section = $(name + "-section");
       var toggle = el("button", { className: "section-toggle", type: "button" }, [el("span", { className: "title-text", text: title.textContent })]);
-      toggle.setAttribute("aria-expanded", "true");
       toggle.setAttribute("aria-controls", name + "-body");
       toggle.addEventListener("click", function () { setSectionOpen(section, section.classList.contains("is-collapsed")); });
       title.textContent = "";
       title.appendChild(toggle);
+      setSectionOpen(section, false);
     });
     function setSectionOpen(section, open) {
       var toggle = section.querySelector(".section-toggle");
