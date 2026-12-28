@@ -208,7 +208,7 @@
     .section { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 1.25rem 1.4rem; }
     .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
     .section-head, .pass-head { flex-wrap: wrap; row-gap: .4rem; }
-    .section-head h2 { margin: 0; } .section-toggle { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: -.35rem 0; min-height: 44px; width: 100%; display: flex; align-items: center; gap: .6rem; text-align: left; cursor: pointer; } .section-toggle:hover .title-text { text-decoration: underline; } .section-toggle::after { content: ""; flex: none; width: .5em; height: .5em; margin: -.25em .2em 0; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); } .section-toggle[aria-expanded="true"]::after { margin-top: .25em; transform: rotate(-135deg); } .section-head h2:has(.section-toggle) { flex: 1 1 auto; } @media screen { .is-collapsed > :not(h2):not(.section-head), .is-collapsed > .section-head > :not(h2) { display: none; } .is-collapsed > h2, .is-collapsed > .section-head { margin-bottom: 0; } }
+    .section-head h2 { margin: 0; } .expand-all { margin: 0; text-align: right; } .section-toggle { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: -.35rem 0; min-height: 44px; width: 100%; display: flex; align-items: center; gap: .6rem; text-align: left; cursor: pointer; } .section-toggle:hover .title-text { text-decoration: underline; } .section-toggle::after { content: ""; flex: none; width: .5em; height: .5em; margin: -.25em .2em 0; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); } .section-toggle[aria-expanded="true"]::after { margin-top: .25em; transform: rotate(-135deg); } .section-head h2:has(.section-toggle) { flex: 1 1 auto; } @media screen { .is-collapsed > :not(h2):not(.section-head), .is-collapsed > .section-head > :not(h2) { display: none; } .is-collapsed > h2, .is-collapsed > .section-head { margin-bottom: 0; } }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1.25rem; }
 
     table { width: 100%; border-collapse: collapse; font-size: .98rem; }
@@ -544,7 +544,7 @@
         </nav>
 
         <div class="dash">
-          <div class="dash-main">
+          <div class="dash-main"><p class="expand-all no-print"><button class="btn btn-small" type="button" id="expand-all">Expand all</button></p>
             <section class="section" id="visit-section" aria-labelledby="visit-title">
               <h2 id="visit-title">Last visit</h2>
               <div id="visit-body"></div>
@@ -2219,7 +2219,8 @@
     // Collapsible summary sections: the heading is a button that shows or hides
     // what is under it. All start collapsed, and the patient opens what they need.
     // The allergy alert is never collapsible, and printing shows everything.
-    ["visit", "whatsnew", "results", "conditions", "social", "medications", "immunizations", "history"].forEach(function (name) {
+    var COLLAPSIBLE = ["visit", "whatsnew", "results", "conditions", "social", "medications", "immunizations", "history"];
+    COLLAPSIBLE.forEach(function (name) {
       var title = $(name + "-title"), section = $(name + "-section");
       var toggle = el("button", { className: "section-toggle", type: "button" }, [el("span", { className: "title-text", text: title.textContent })]);
       toggle.setAttribute("aria-controls", name + "-body");
@@ -2233,7 +2234,14 @@
       if (!toggle) return;   // not a collapsible section
       section.classList.toggle("is-collapsed", !open);
       toggle.setAttribute("aria-expanded", String(open));
+      $("expand-all").textContent = anyCollapsed() ? "Expand all" : "Collapse all";
     }
+    // One button for all of them: "Expand all" while any is closed, then "Collapse all".
+    function anyCollapsed() { return COLLAPSIBLE.some(function (name) { return $(name + "-section").classList.contains("is-collapsed"); }); }
+    $("expand-all").addEventListener("click", function () {
+      var open = anyCollapsed();
+      COLLAPSIBLE.forEach(function (name) { setSectionOpen($(name + "-section"), open); });
+    });
     // The words of a section heading, without its button.
     function sectionTitle(id) { return $(id).querySelector(".title-text") || $(id); }
 
