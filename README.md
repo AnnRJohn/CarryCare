@@ -5,7 +5,9 @@ A patient-facing SMART on FHIR app that gives patients **one health summary, che
 - **App:** https://annrjohn.github.io/CarryCare/
 - **Repository:** https://github.com/AnnRJohn/CarryCare
 
-![CarryCare signed in as a synthetic demo patient: patient details with a masked MRN, summary counts, allergy alert, section links and last visit](docs/screenshot-summary.png)
+![CarryCare summary page with made-up sample data: patient details with a masked MRN, summary counts, allergy alert, section links, a note that this may not be the full record, the Expand all button and the collapsed sections](docs/screenshot-summary.png)
+
+*The summary page, shown with made-up sample data. The live demo signs in as the sandbox patient Reyna Ziemann.*
 
 ## Launch instructions
 
